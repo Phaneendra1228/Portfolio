@@ -1,6 +1,89 @@
 // ===== DATABASE INITIALIZATION =====
 console.log("🚀 Portfolio Script Loaded: Version 37 (Global DB Active)");
-window.PORTFOLIO_VERSION = 37;
+window.PORTFOLIO_VERSION = 38;
+
+// ===== SUPABASE CLIENT & HELPERS =====
+let _supabaseClient = null;
+function getSupabaseClient() {
+  if (_supabaseClient) return _supabaseClient;
+  const cfg = window.SUPABASE_CONFIG;
+  if (!cfg || !window.supabase || !cfg.url || !cfg.anonKey) return null;
+  if (cfg.url.startsWith('YOUR_SUPABASE_') || cfg.anonKey.startsWith('YOUR_SUPABASE_')) {
+    return null;
+  }
+  _supabaseClient = window.supabase.createClient(cfg.url, cfg.anonKey);
+  return _supabaseClient;
+}
+
+async function dbGet(key) {
+  const sb = getSupabaseClient();
+  if (!sb) return null;
+  const table = (window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.table) || 'portfolio_store';
+  const { data, error } = await sb
+    .from(table)
+    .select('value')
+    .eq('key', key)
+    .maybeSingle();
+  if (error) {
+    console.warn(`Supabase dbGet(${key}) error:`, error.message);
+    return null;
+  }
+  return data ? data.value : null;
+}
+
+async function dbSet(key, value) {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    console.warn(`Supabase not configured. Skipping dbSet(${key}).`);
+    return false;
+  }
+  const table = (window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.table) || 'portfolio_store';
+  const { error } = await sb
+    .from(table)
+    .upsert({ key, value, updated_at: new Date().toISOString() }, { onConflict: 'key' });
+  if (error) {
+    console.error(`Supabase dbSet(${key}) error:`, error.message);
+    return false;
+  }
+  return true;
+}
+
+async function uploadFileToSupabase(folder, file) {
+  const sb = getSupabaseClient();
+  if (!sb) {
+    throw new Error("Supabase is not configured. Add your URL and anonKey in supabase-config.js.");
+  }
+  const bucket = (window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.bucket) || 'portfolio-files';
+  const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+  const filePath = `${folder}/${Date.now()}_${safeName}`;
+  const { error: uploadError } = await sb.storage
+    .from(bucket)
+    .upload(filePath, file, {
+      cacheControl: '3600',
+      upsert: true,
+      contentType: file.type || undefined
+    });
+  if (uploadError) {
+    throw new Error(uploadError.message);
+  }
+  const { data: urlData } = sb.storage.from(bucket).getPublicUrl(filePath);
+  return {
+    url: urlData.publicUrl,
+    path: filePath,
+    name: file.name
+  };
+}
+
+async function deleteFileFromSupabase(filePath) {
+  if (!filePath) return;
+  const sb = getSupabaseClient();
+  if (!sb) return;
+  const bucket = (window.SUPABASE_CONFIG && window.SUPABASE_CONFIG.bucket) || 'portfolio-files';
+  const { error } = await sb.storage.from(bucket).remove([filePath]);
+  if (error) {
+    console.warn("Supabase file delete warning:", error.message);
+  }
+}
 
 // Enable smooth scroll to top on reload, handled gracefully after preloader dismissal
 if ('history' in window) {
@@ -308,24 +391,30 @@ async function loadResume() {
   }
   
   try {
-    const res = await fetch("https://kvdb.io/EK4jNKvvT4vo6nSGRy4GtW/resume_data", { cache: 'no-store' });
-    if (res.ok) {
-      const payload = await res.json();
-      if (payload && payload.data) {
-        localStorage.setItem('custom_resume_data', payload.data);
+    const payload = await dbGet('resume_data');
+    if (payload !== null) {
+      const resumeHref = payload.url || payload.data;
+      if (resumeHref) {
+        localStorage.setItem('custom_resume_data', resumeHref);
         localStorage.setItem('custom_resume_filename', payload.filename || 'resume.pdf');
-        link.href = payload.data;
+        if (payload.path) {
+          localStorage.setItem('custom_resume_path', payload.path);
+        } else {
+          localStorage.removeItem('custom_resume_path');
+        }
+        link.href = resumeHref;
         link.textContent = "GET MY RESUME";
       } else {
         // Deleted globally or empty payload
         localStorage.removeItem('custom_resume_data');
         localStorage.removeItem('custom_resume_filename');
+        localStorage.removeItem('custom_resume_path');
         link.href = '#';
         link.textContent = "Resume Coming Soon";
       }
     }
   } catch (err) {
-    console.warn("Failed to load resume from global DB:", err);
+    console.warn("Failed to load resume from Supabase:", err);
   }
 }
 
@@ -541,16 +630,13 @@ async function syncProfile() {
   loadProfile();
   
   try {
-    const res = await fetch("https://kvdb.io/EK4jNKvvT4vo6nSGRy4GtW/profile_data", { cache: 'no-store' });
-    if (res.ok) {
-      const payload = await res.json();
-      if (payload && payload.name) {
-        localStorage.setItem('custom_profile', JSON.stringify(payload));
-        loadProfile(); // Update with latest database payload
-      }
+    const payload = await dbGet('profile_data');
+    if (payload && payload.name) {
+      localStorage.setItem('custom_profile', JSON.stringify(payload));
+      loadProfile(); // Update with latest database payload
     }
   } catch (err) {
-    console.warn("Failed to load profile from global DB, offline active:", err);
+    console.warn("Failed to load profile from Supabase, offline active:", err);
   }
 }
 
@@ -687,15 +773,12 @@ if (form) {
           date: new Date().toLocaleString()
         };
 
-        // Save globally to database
+        // Save globally to Supabase
         try {
-          const dbGet = await fetch("https://kvdb.io/EK4jNKvvT4vo6nSGRy4GtW/messages", { cache: 'no-store' });
-          const currentMsgs = dbGet.ok ? (await dbGet.json()) : [];
+          const existing = await dbGet('messages');
+          const currentMsgs = Array.isArray(existing) ? existing : [];
           currentMsgs.push(newMessage);
-          await fetch("https://kvdb.io/EK4jNKvvT4vo6nSGRy4GtW/messages", {
-            method: "POST",
-            body: JSON.stringify(currentMsgs)
-          });
+          await dbSet('messages', currentMsgs);
         } catch (dbErr) {
           console.warn("Failed to save message globally:", dbErr);
         }
@@ -1064,40 +1147,31 @@ function loadBlogs() {
   }).join('');
 }
 
-// Sync Projects globally to KVDB
+// Sync Projects globally to Supabase
 async function syncProjectsToGlobalDB(projects) {
-  try {
-    await fetch("https://kvdb.io/EK4jNKvvT4vo6nSGRy4GtW/projects_data", {
-      method: "POST",
-      body: JSON.stringify(projects)
-    });
-  } catch (err) {
-    console.warn("Failed to sync projects to global DB:", err);
+  const ok = await dbSet('projects_data', projects);
+  if (!ok) {
+    alert('⚠️ Projects saved locally, but failed to sync to Supabase. Check supabase-config.js.');
   }
+  return ok;
 }
 
-// Sync Certificates globally to KVDB
+// Sync Certificates globally to Supabase
 async function syncCertificatesToGlobalDB(certs) {
-  try {
-    await fetch("https://kvdb.io/EK4jNKvvT4vo6nSGRy4GtW/certs_data", {
-      method: "POST",
-      body: JSON.stringify(certs)
-    });
-  } catch (err) {
-    console.warn("Failed to sync certificates to global DB:", err);
+  const ok = await dbSet('certs_data', certs);
+  if (!ok) {
+    alert('⚠️ Certificates saved locally, but failed to sync to Supabase. Check supabase-config.js.');
   }
+  return ok;
 }
 
-// Sync Education globally to KVDB
+// Sync Education globally to Supabase
 async function syncEducationToGlobalDB(education) {
-  try {
-    await fetch("https://kvdb.io/EK4jNKvvT4vo6nSGRy4GtW/education_data", {
-      method: "POST",
-      body: JSON.stringify(education)
-    });
-  } catch (err) {
-    console.warn("Failed to sync education to global DB:", err);
+  const ok = await dbSet('education_data', education);
+  if (!ok) {
+    alert('⚠️ Education saved locally, but failed to sync to Supabase. Check supabase-config.js.');
   }
+  return ok;
 }
 
 // Load Education details dynamically
@@ -1124,87 +1198,72 @@ function loadEducation() {
   }).join('');
 }
 
-// Asynchronously load projects from KVDB with local cache fallback
+// Asynchronously load projects from Supabase with local cache fallback
 async function syncProjects() {
   loadProjects(); // Render immediately from local cache
   
   try {
-    const res = await fetch("https://kvdb.io/EK4jNKvvT4vo6nSGRy4GtW/projects_data", { cache: 'no-store' });
-    if (res.ok) {
-      const payload = await res.json();
-      if (payload && Array.isArray(payload)) {
-        localStorage.setItem('custom_projects', JSON.stringify(payload));
-        loadProjects(); // Render with latest database payload
-      }
+    const payload = await dbGet('projects_data');
+    if (payload && Array.isArray(payload)) {
+      localStorage.setItem('custom_projects', JSON.stringify(payload));
+      loadProjects(); // Render with latest database payload
     }
   } catch (err) {
-    console.warn("Failed to load projects from global DB:", err);
+    console.warn("Failed to load projects from Supabase:", err);
   }
 }
 
-// Asynchronously load certificates from KVDB with local cache fallback
+// Asynchronously load certificates from Supabase with local cache fallback
 async function syncCertificates() {
   loadCertificates(); // Render immediately from local cache
   
   try {
-    const res = await fetch("https://kvdb.io/EK4jNKvvT4vo6nSGRy4GtW/certs_data", { cache: 'no-store' });
-    if (res.ok) {
-      const payload = await res.json();
-      if (payload && Array.isArray(payload)) {
-        localStorage.setItem('custom_certificates', JSON.stringify(payload));
-        loadCertificates(); // Render with latest database payload
-      }
+    const payload = await dbGet('certs_data');
+    if (payload && Array.isArray(payload)) {
+      localStorage.setItem('custom_certificates', JSON.stringify(payload));
+      loadCertificates(); // Render with latest database payload
     }
   } catch (err) {
-    console.warn("Failed to load certificates from global DB:", err);
+    console.warn("Failed to load certificates from Supabase:", err);
   }
 }
 
-// Asynchronously load education from KVDB with local cache fallback
+// Asynchronously load education from Supabase with local cache fallback
 async function syncEducation() {
   loadEducation(); // Render immediately from local cache
   
   try {
-    const res = await fetch("https://kvdb.io/EK4jNKvvT4vo6nSGRy4GtW/education_data", { cache: 'no-store' });
-    if (res.ok) {
-      const payload = await res.json();
-      if (payload && Array.isArray(payload)) {
-        localStorage.setItem('custom_education', JSON.stringify(payload));
-        loadEducation(); // Render with latest database payload
-      }
+    const payload = await dbGet('education_data');
+    if (payload && Array.isArray(payload)) {
+      localStorage.setItem('custom_education', JSON.stringify(payload));
+      loadEducation(); // Render with latest database payload
     }
   } catch (err) {
-    console.warn("Failed to load education from global DB:", err);
+    console.warn("Failed to load education from Supabase:", err);
   }
 }
 
-// Sync Blogs globally to KVDB
+// Sync Blogs globally to Supabase
 async function syncBlogsToGlobalDB(blogs) {
-  try {
-    await fetch("https://kvdb.io/EK4jNKvvT4vo6nSGRy4GtW/blogs_data", {
-      method: "POST",
-      body: JSON.stringify(blogs)
-    });
-  } catch (err) {
-    console.warn("Failed to sync blogs to global DB:", err);
+  const ok = await dbSet('blogs_data', blogs);
+  if (!ok) {
+    alert('⚠️ Blogs saved locally, but failed to sync to Supabase. Check supabase-config.js.');
   }
+  return ok;
 }
 
-// Asynchronously load blogs from KVDB with local cache fallback
+// Asynchronously load blogs from Supabase with local cache fallback
 async function syncBlogs() {
   loadBlogs(); // Render immediately from local cache
   
   try {
-    const res = await fetch("https://kvdb.io/EK4jNKvvT4vo6nSGRy4GtW/blogs_data", { cache: 'no-store' });
-    if (res.ok) {
-      const payload = await res.json();
-      if (payload && Array.isArray(payload)) {
-        localStorage.setItem('custom_blogs', JSON.stringify(payload));
-        loadBlogs(); // Render with latest database payload
-      }
+    const payload = await dbGet('blogs_data');
+    if (payload && Array.isArray(payload)) {
+      localStorage.setItem('custom_blogs', JSON.stringify(payload));
+      loadBlogs(); // Render with latest database payload
     }
   } catch (err) {
-    console.warn("Failed to load blogs from global DB:", err);
+    console.warn("Failed to load blogs from Supabase:", err);
   }
 }
 
@@ -1631,9 +1690,9 @@ document.addEventListener('DOMContentLoaded', () => {
     `;
     
     try {
-      const res = await fetch("https://kvdb.io/EK4jNKvvT4vo6nSGRy4GtW/messages", { cache: 'no-store' });
-      if (res.ok) {
-        const messages = await res.json();
+      const sbMessages = await dbGet('messages');
+      if (sbMessages !== null) {
+        const messages = Array.isArray(sbMessages) ? sbMessages : [];
         
         // Cache backup locally
         try {
@@ -1827,16 +1886,13 @@ document.addEventListener('DOMContentLoaded', () => {
           </div>
         `;
         
-        const dbGet = await fetch("https://kvdb.io/EK4jNKvvT4vo6nSGRy4GtW/messages", { cache: 'no-store' });
-        const messages = dbGet.ok ? (await dbGet.json()) : (JSON.parse(localStorage.getItem('contact_messages')) || []);
+        const sbMsgs = await dbGet('messages');
+        const messages = Array.isArray(sbMsgs) ? sbMsgs : (JSON.parse(localStorage.getItem('contact_messages')) || []);
         
         const actualIdx = messages.length - 1 - idx;
         if (actualIdx >= 0 && actualIdx < messages.length) {
           messages.splice(actualIdx, 1);
-          await fetch("https://kvdb.io/EK4jNKvvT4vo6nSGRy4GtW/messages", {
-            method: "POST",
-            body: JSON.stringify(messages)
-          });
+          await dbSet('messages', messages);
           localStorage.setItem('contact_messages', JSON.stringify(messages));
         }
       } catch (err) {
@@ -1858,10 +1914,7 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
           `;
           
-          await fetch("https://kvdb.io/EK4jNKvvT4vo6nSGRy4GtW/messages", {
-            method: "POST",
-            body: JSON.stringify([])
-          });
+          await dbSet('messages', []);
           localStorage.setItem('contact_messages', JSON.stringify([]));
         } catch (err) {
           console.warn("Clear messages failed globally:", err);
@@ -1928,9 +1981,11 @@ document.addEventListener('DOMContentLoaded', () => {
   
   // Selected certificate file cache variables
   let selectedCertBase64 = "";
+  let selectedCertFile = null;
   
-  // Selected blog image cache variable
+  // Selected blog image cache variables
   let selectedBlogBase64 = "";
+  let selectedBlogFile = null;
 
   // Drag-and-drop / select event listeners for Certificate PDF file
   if (certFileInput) {
@@ -1942,12 +1997,13 @@ document.addEventListener('DOMContentLoaded', () => {
           certFileInput.value = "";
           return;
         }
-        if (file.size > 2 * 1024 * 1024) {
-          alert("File size exceeds 2MB limit!");
+        if (file.size > 10 * 1024 * 1024) {
+          alert("File size exceeds 10MB limit!");
           certFileInput.value = "";
           return;
         }
         
+        selectedCertFile = file;
         const reader = new FileReader();
         reader.onload = function(evt) {
           selectedCertBase64 = evt.target.result;
@@ -1973,12 +2029,13 @@ document.addEventListener('DOMContentLoaded', () => {
           blogFileInput.value = "";
           return;
         }
-        if (file.size > 2 * 1024 * 1024) {
-          alert("File size exceeds 2MB limit!");
+        if (file.size > 5 * 1024 * 1024) {
+          alert("File size exceeds 5MB limit!");
           blogFileInput.value = "";
           return;
         }
         
+        selectedBlogFile = file;
         const reader = new FileReader();
         reader.onload = function(evt) {
           selectedBlogBase64 = evt.target.result;
@@ -2018,45 +2075,61 @@ document.addEventListener('DOMContentLoaded', () => {
     certForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       
-      if (!selectedCertBase64) {
+      if (!selectedCertFile && !selectedCertBase64) {
         alert("Please upload a Certificate PDF file!");
         return;
       }
       
       const btn = certForm.querySelector('button');
       const originalText = btn.innerHTML;
-      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
+      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading & Saving...';
       btn.disabled = true;
 
-      const idx = document.getElementById('cert-edit-index').value;
-      const certs = JSON.parse(localStorage.getItem('custom_certificates')) || [];
-      
-      const newCert = {
-        title: document.getElementById('form-cert-title').value,
-        org: document.getElementById('form-cert-org').value,
-        badge: document.getElementById('form-cert-badge-type').value,
-        date: document.getElementById('form-cert-date').value,
-        pdf: selectedCertBase64,
-        description: document.getElementById('form-cert-desc').value
-      };
-      
-      if (idx !== "") {
-        certs[parseInt(idx)] = newCert;
-      } else {
-        certs.push(newCert);
-      }
-      
-      localStorage.setItem('custom_certificates', JSON.stringify(certs));
-      certFormModal.classList.remove('active');
-      renderDashboardLists();
-      loadCertificates();
-      
-      // Clear file cache
-      selectedCertBase64 = "";
+      try {
+        let certPdfUrl = selectedCertBase64;
+        if (selectedCertFile && getSupabaseClient()) {
+          const uploaded = await uploadFileToSupabase('certificates', selectedCertFile);
+          certPdfUrl = uploaded.url;
+        }
 
-      await syncCertificatesToGlobalDB(certs);
-      btn.innerHTML = originalText;
-      btn.disabled = false;
+        const idx = document.getElementById('cert-edit-index').value;
+        const certs = JSON.parse(localStorage.getItem('custom_certificates')) || [];
+        
+        const newCert = {
+          title: document.getElementById('form-cert-title').value,
+          org: document.getElementById('form-cert-org').value,
+          badge: document.getElementById('form-cert-badge-type').value,
+          date: document.getElementById('form-cert-date').value,
+          pdf: certPdfUrl,
+          description: document.getElementById('form-cert-desc').value
+        };
+        
+        if (idx !== "") {
+          certs[parseInt(idx)] = newCert;
+        } else {
+          certs.push(newCert);
+        }
+        
+        try {
+          localStorage.setItem('custom_certificates', JSON.stringify(certs));
+        } catch (storageErr) {
+          console.warn("localStorage quota warning for certificates:", storageErr);
+        }
+        certFormModal.classList.remove('active');
+        renderDashboardLists();
+        loadCertificates();
+        
+        // Clear file cache
+        selectedCertBase64 = "";
+        selectedCertFile = null;
+
+        await syncCertificatesToGlobalDB(certs);
+      } catch (err) {
+        alert('❌ Certificate upload failed: ' + err.message);
+      } finally {
+        btn.innerHTML = originalText;
+        btn.disabled = false;
+      }
     });
   }
 
@@ -2070,37 +2143,53 @@ document.addEventListener('DOMContentLoaded', () => {
       btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
       btn.disabled = true;
 
-      const idx = document.getElementById('blog-edit-index').value;
-      const blogs = JSON.parse(localStorage.getItem('custom_blogs')) || [];
-      
-      const newBlog = {
-        title: document.getElementById('form-blog-title').value,
-        date: document.getElementById('form-blog-date').value,
-        text: document.getElementById('form-blog-desc').value,
-        image: selectedBlogBase64 || "blog1.jpg" // Fallback to default if no image uploaded
-      };
-      
-      if (idx !== "") {
-        // If editing, keep the old image if none is provided
-        if (!selectedBlogBase64 && blogs[parseInt(idx)].image) {
-          newBlog.image = blogs[parseInt(idx)].image;
+      try {
+        let blogImageUrl = selectedBlogBase64;
+        if (selectedBlogFile && getSupabaseClient()) {
+          const uploaded = await uploadFileToSupabase('blogs', selectedBlogFile);
+          blogImageUrl = uploaded.url;
         }
-        blogs[parseInt(idx)] = newBlog;
-      } else {
-        blogs.push(newBlog);
-      }
-      
-      localStorage.setItem('custom_blogs', JSON.stringify(blogs));
-      blogFormModal.classList.remove('active');
-      renderDashboardLists();
-      loadBlogs();
-      
-      // Clear file cache
-      selectedBlogBase64 = "";
 
-      await syncBlogsToGlobalDB(blogs);
-      btn.innerHTML = originalText;
-      btn.disabled = false;
+        const idx = document.getElementById('blog-edit-index').value;
+        const blogs = JSON.parse(localStorage.getItem('custom_blogs')) || [];
+        
+        const newBlog = {
+          title: document.getElementById('form-blog-title').value,
+          date: document.getElementById('form-blog-date').value,
+          text: document.getElementById('form-blog-desc').value,
+          image: blogImageUrl || "blog1.jpg" // Fallback to default if no image uploaded
+        };
+        
+        if (idx !== "") {
+          // If editing, keep the old image if none is provided
+          if (!blogImageUrl && blogs[parseInt(idx)].image) {
+            newBlog.image = blogs[parseInt(idx)].image;
+          }
+          blogs[parseInt(idx)] = newBlog;
+        } else {
+          blogs.push(newBlog);
+        }
+        
+        try {
+          localStorage.setItem('custom_blogs', JSON.stringify(blogs));
+        } catch (storageErr) {
+          console.warn("localStorage quota warning for blogs:", storageErr);
+        }
+        blogFormModal.classList.remove('active');
+        renderDashboardLists();
+        loadBlogs();
+        
+        // Clear file cache
+        selectedBlogBase64 = "";
+        selectedBlogFile = null;
+
+        await syncBlogsToGlobalDB(blogs);
+      } catch (err) {
+        alert('❌ Blog upload failed: ' + err.message);
+      } finally {
+        btn.innerHTML = originalText;
+        btn.disabled = false;
+      }
     });
   }
 
@@ -2141,11 +2230,11 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Selected resume file cache variables
+  // Resume Upload Handling
   let selectedResumeBase64 = null;
+  let selectedResumeFile = null;
   let selectedResumeName = "";
 
-  // Drag-and-drop / select event listeners for PDF file
   if (resumeFileInput) {
     resumeFileInput.addEventListener('change', (e) => {
       const file = e.target.files[0];
@@ -2155,16 +2244,17 @@ document.addEventListener('DOMContentLoaded', () => {
           resumeFileInput.value = "";
           return;
         }
-        if (file.size > 2 * 1024 * 1024) {
-          alert("File size exceeds 2MB limit!");
+        if (file.size > 10 * 1024 * 1024) {
+          alert("File size exceeds 10MB limit!");
           resumeFileInput.value = "";
           return;
         }
         
+        selectedResumeFile = file;
+        selectedResumeName = file.name;
         const reader = new FileReader();
         reader.onload = function(evt) {
           selectedResumeBase64 = evt.target.result;
-          selectedResumeName = file.name;
           if (uploadZoneText) uploadZoneText.textContent = file.name;
           if (uploadFileInfo) uploadFileInfo.textContent = `Size: ${(file.size / 1024).toFixed(1)} KB (Ready to save)`;
           if (resumeUploadZone) {
@@ -2185,7 +2275,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     
     resumeUploadZone.addEventListener('dragleave', () => {
-      if (selectedResumeBase64) {
+      if (selectedResumeFile || selectedResumeBase64) {
         resumeUploadZone.style.borderColor = "#10b981";
         resumeUploadZone.style.background = "rgba(16, 185, 129, 0.05)";
       } else {
@@ -2195,12 +2285,12 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Save Resume Form (Base64 file sync)
+  // Save Resume Form (Supabase Storage + DB sync)
   if (resumeForm) {
     resumeForm.addEventListener('submit', async (e) => {
       e.preventDefault();
       
-      if (!selectedResumeBase64) {
+      if (!selectedResumeFile && !selectedResumeBase64) {
         alert("Please select a PDF file first!");
         return;
       }
@@ -2210,41 +2300,54 @@ document.addEventListener('DOMContentLoaded', () => {
       btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Uploading & Syncing...';
       btn.disabled = true;
       
-      // Save locally
-      localStorage.setItem('custom_resume_data', selectedResumeBase64);
-      localStorage.setItem('custom_resume_filename', selectedResumeName);
-      
-      // Update download link
-      const downloadLink = document.getElementById('resume-download-link');
-      if (downloadLink) {
-        downloadLink.href = selectedResumeBase64;
-        downloadLink.removeAttribute('download');
-      }
-      
-      // Save to global DB
       try {
-        const res = await fetch("https://kvdb.io/EK4jNKvvT4vo6nSGRy4GtW/resume_data", {
-          method: "POST",
-          body: JSON.stringify({
-            filename: selectedResumeName,
-            data: selectedResumeBase64
-          })
-        });
-        if (res.ok) {
-          alert('✅ Resume uploaded and synchronized successfully on all devices!');
-          if (resumeUploadZone) {
-            resumeUploadZone.style.borderColor = "rgba(6, 182, 212, 0.3)";
-            resumeUploadZone.style.background = "rgba(var(--glass-rgb), 0.01)";
-          }
-          selectedResumeBase64 = null;
-          selectedResumeName = "";
-          openDashboard(); // refresh filename display
-        } else {
-          throw new Error("Sync failed");
+        if (!getSupabaseClient()) {
+          throw new Error("Supabase is not configured in supabase-config.js");
         }
+
+        const oldPath = localStorage.getItem('custom_resume_path');
+        const uploaded = await uploadFileToSupabase('resumes', selectedResumeFile);
+        const ok = await dbSet('resume_data', {
+          filename: uploaded.name,
+          url: uploaded.url,
+          path: uploaded.path
+        });
+        if (!ok) throw new Error("Database sync failed");
+
+        if (oldPath && oldPath !== uploaded.path) {
+          await deleteFileFromSupabase(oldPath);
+        }
+
+        // Cache URL locally
+        localStorage.setItem('custom_resume_data', uploaded.url);
+        localStorage.setItem('custom_resume_filename', uploaded.name);
+        localStorage.setItem('custom_resume_path', uploaded.path);
+        
+        const downloadLink = document.getElementById('resume-download-link');
+        if (downloadLink) {
+          downloadLink.href = uploaded.url;
+          downloadLink.textContent = "GET MY RESUME";
+          downloadLink.removeAttribute('download');
+        }
+
+        alert('✅ Resume uploaded to Supabase and synchronized across all devices!');
+        if (resumeUploadZone) {
+          resumeUploadZone.style.borderColor = "rgba(6, 182, 212, 0.3)";
+          resumeUploadZone.style.background = "rgba(var(--glass-rgb), 0.01)";
+        }
+        selectedResumeBase64 = null;
+        selectedResumeFile = null;
+        selectedResumeName = "";
+        openDashboard(); // refresh filename display
       } catch (err) {
-        console.warn("Failed to sync resume globally:", err);
-        alert('⚠️ Resume saved locally on this device, but failed to sync globally (Offline).');
+        console.warn("Failed to sync resume to Supabase:", err);
+        if (selectedResumeBase64) {
+          try {
+            localStorage.setItem('custom_resume_data', selectedResumeBase64);
+            localStorage.setItem('custom_resume_filename', selectedResumeName);
+          } catch (e) {}
+        }
+        alert('⚠️ Resume saved locally only. Supabase sync failed: ' + err.message);
       } finally {
         btn.innerHTML = originalText;
         btn.disabled = false;
@@ -2263,9 +2366,12 @@ document.addEventListener('DOMContentLoaded', () => {
       btnDeleteResume.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Deleting...';
       btnDeleteResume.disabled = true;
       
+      const oldPath = localStorage.getItem('custom_resume_path');
+
       // Delete locally
       localStorage.removeItem('custom_resume_data');
       localStorage.removeItem('custom_resume_filename');
+      localStorage.removeItem('custom_resume_path');
       
       // Update link on live site
       const downloadLink = document.getElementById('resume-download-link');
@@ -2275,29 +2381,25 @@ document.addEventListener('DOMContentLoaded', () => {
         downloadLink.removeAttribute('download');
       }
       
-      // Delete from global DB
+      // Delete from Supabase
       try {
-        const res = await fetch("https://kvdb.io/EK4jNKvvT4vo6nSGRy4GtW/resume_data", {
-          method: "POST",
-          body: JSON.stringify({}) // Empty object indicates deleted
-        });
-        if (res.ok) {
-          alert('✅ Resume deleted and synchronized successfully on all devices!');
-          
-          // Reset file caches
+        if (oldPath) {
+          await deleteFileFromSupabase(oldPath);
+        }
+        const ok = await dbSet('resume_data', {});
+        if (ok) {
+          alert('✅ Resume deleted from Supabase and synchronized on all devices!');
           selectedResumeBase64 = null;
+          selectedResumeFile = null;
           selectedResumeName = "";
-          
-          // Clear input file element
           if (resumeFileInput) resumeFileInput.value = "";
-          
-          openDashboard(); // refresh filename display
+          openDashboard();
         } else {
           throw new Error("Delete sync failed");
         }
       } catch (err) {
-        console.warn("Failed to sync resume deletion globally:", err);
-        alert('⚠️ Resume deleted locally, but failed to sync deletion globally (Offline).');
+        console.warn("Failed to sync resume deletion to Supabase:", err);
+        alert('⚠️ Resume deleted locally, but failed to sync deletion to Supabase.');
         openDashboard();
       } finally {
         btnDeleteResume.innerHTML = originalText;
@@ -2333,6 +2435,7 @@ document.addEventListener('DOMContentLoaded', () => {
       
       // Reset upload zone
       selectedCertBase64 = "";
+      selectedCertFile = null;
       if (certUploadText) certUploadText.textContent = "Drag & Drop or Click to Upload PDF";
       if (certUploadInfo) certUploadInfo.textContent = "Maximum size: 2MB";
       if (certUploadZone) {
@@ -2411,6 +2514,7 @@ document.addEventListener('DOMContentLoaded', () => {
       
       // Set existing PDF payload in cache and style the upload zone
       selectedCertBase64 = c.pdf || "";
+      selectedCertFile = null;
       if (certUploadText) {
         certUploadText.textContent = c.title ? `${c.title}.pdf` : "Existing PDF Certificate Loaded";
       }
@@ -2466,6 +2570,7 @@ document.addEventListener('DOMContentLoaded', () => {
   
   // --- Profile Management Logic ---
   let selectedProfileImageBase64 = "";
+  let selectedProfileFile = null;
 
   const profileForm = document.getElementById('admin-profile-form');
   const profileFileInput = document.getElementById('form-profile-file');
@@ -2534,6 +2639,7 @@ document.addEventListener('DOMContentLoaded', () => {
           profileFileInput.value = "";
           return;
         }
+        selectedProfileFile = file;
         const reader = new FileReader();
         reader.onload = function(evt) {
           selectedProfileImageBase64 = evt.target.result;
@@ -2573,6 +2679,17 @@ document.addEventListener('DOMContentLoaded', () => {
         }
       }
       
+      let profileImageUrl = selectedProfileImageBase64 || "profile.jpg";
+      if (selectedProfileFile && getSupabaseClient()) {
+        try {
+          const uploaded = await uploadFileToSupabase('profiles', selectedProfileFile);
+          profileImageUrl = uploaded.url;
+          selectedProfileFile = null;
+        } catch (uploadErr) {
+          console.warn("Profile image upload failed:", uploadErr);
+        }
+      }
+
       const updatedProfile = {
         name: document.getElementById('form-profile-name').value.trim(),
         fullName: document.getElementById('form-profile-fullname').value.trim(),
@@ -2584,27 +2701,24 @@ document.addEventListener('DOMContentLoaded', () => {
         linkedin: document.getElementById('form-profile-linkedin').value.trim(),
         instagram: document.getElementById('form-profile-instagram').value.trim(),
         theme: selectedTheme,
-        image: selectedProfileImageBase64 || "profile.jpg"
+        image: profileImageUrl
       };
       
       // Save locally
       localStorage.setItem('custom_profile', JSON.stringify(updatedProfile));
       loadProfile();
       
-      // Sync to global DB
+      // Sync to Supabase
       try {
-        const res = await fetch("https://kvdb.io/EK4jNKvvT4vo6nSGRy4GtW/profile_data", {
-          method: "POST",
-          body: JSON.stringify(updatedProfile)
-        });
-        if (res.ok) {
-          alert('✅ Profile details updated and synchronized successfully on all devices!');
+        const ok = await dbSet('profile_data', updatedProfile);
+        if (ok) {
+          alert('✅ Profile details updated and synchronized to Supabase on all devices!');
         } else {
           throw new Error("Sync failed");
         }
       } catch (err) {
-        console.warn("Global database sync failed for profile, saved locally:", err);
-        alert('⚠️ Profile saved locally (offline cache active). Edits will load on this browser, but global database sync failed.');
+        console.warn("Supabase sync failed for profile, saved locally:", err);
+        alert('⚠️ Profile saved locally (offline cache active), but Supabase sync failed.');
       } finally {
         btn.innerHTML = originalText;
         btn.disabled = false;
@@ -3207,18 +3321,16 @@ const defaultEducation = ${education};`;
 
 // ===== VISITOR ANALYTICS =====
 (async function initAnalytics() {
-  const kvdbUrl = "https://kvdb.io/EK4jNKvvT4vo6nSGRy4GtW/analytics";
   let currentData = { views: 0, visitors: 0, countries: {} };
   
   // Only track unique views per session
   const hasVisited = sessionStorage.getItem('has_visited');
   
   try {
-    // Fetch current stats safely
-    const res = await fetch(kvdbUrl, { cache: 'no-store' });
-    const text = await res.text();
-    if (res.ok && text) {
-      try { currentData = JSON.parse(text); } catch(e) {}
+    // Fetch current stats safely from Supabase
+    const payload = await dbGet('analytics');
+    if (payload && typeof payload === 'object') {
+      currentData = payload;
     }
     
     if (!currentData.countries) currentData.countries = {};
@@ -3247,12 +3359,8 @@ const defaultEducation = ${education};`;
         }
       }
       
-      // Save back to KVDB
-      await fetch(kvdbUrl, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(currentData)
-      });
+      // Save back to Supabase
+      await dbSet('analytics', currentData);
       
       sessionStorage.setItem('has_visited', 'true');
     }
@@ -3289,12 +3397,8 @@ const defaultEducation = ${education};`;
     btnReloadAnalytics.addEventListener('click', async () => {
       btnReloadAnalytics.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
       try {
-        const res = await fetch(kvdbUrl, { cache: 'no-store' });
-        const text = await res.text();
-        let data = { views: 0, visitors: 0, countries: {} };
-        if (res.ok && text) {
-          try { data = JSON.parse(text); } catch(e) {}
-        }
+        const payload = await dbGet('analytics');
+        let data = (payload && typeof payload === 'object') ? payload : { views: 0, visitors: 0, countries: {} };
         const elVisitors = document.getElementById('stat-unique-visitors');
         if (elVisitors) elVisitors.textContent = data.visitors || 0;
         
