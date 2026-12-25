@@ -101,7 +101,7 @@ window.smoothScrollToTop = () => {
   }
   
   // Perform smooth, hardware-accelerated scroll to top of Home section
-  window.scrollTo({ top: 0, behavior: 'smooth' });
+  window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
 };
 
 const defaultProfile = {
@@ -109,7 +109,7 @@ const defaultProfile = {
   fullName: "JUJJAVARAPU NAGA VENKATA PHANEENDRA",
   subtitle: "Full Stack Developer & AI/ML Engineer",
   roles: ["Full Stack Developer,\nAI & ML Engineer :)"],
-  bio: "I'm Phaneendra, a passionate CSE student specializing in AI & ML. As a full-stack developer, I craft seamless digital experiences with precision and creativity. My code speaks in the language of innovation—blending logic, design, and intelligence. Beneath the surface, I dive deep into the world of machine learning, shaping ideas into smart, adaptive systems. My mission? To fuse technology and imagination, building solutions that redefine the way we interact with the digital world.",
+  bio: "I started building software around the challenges students face when learning and preparing for interviews. With LearnFlow, I focused on organizing coursework. With Interview Mentor, I explored how to make interview practice more realistic. I also enjoy building prototypes with teammates at hackathons.",
   email: "Phanee2005@gmail.com",
   linkedin: "https://www.linkedin.com/in/jujjavarapu-naga-venkata-phaneendra-7416a232a/",
   github: "https://github.com/Phaneendra1228",
@@ -121,20 +121,29 @@ const defaultProjects = [
   {
     title: "LearnFlow",
     tag: "Web Development",
-    description: "A comprehensive learning management system focused on interactive training, seamless collaboration, and academic growth.",
-    link: "https://github.com/Phaneendra1228/personalized-entrance-exam-coach",
+    description: "A JEE and NEET study coach with personalized revision plans for physics, chemistry, mathematics and biology.",
+    link: "https://github.com/Phaneendra1228/LearnFlow",
     live: "https://learnflow-i17r.onrender.com/login"
   },
   {
     title: "Interview Mentor",
     tag: "App Development",
-    description: "A desktop-based simulation and coaching platform to help students master coding interviews and behavioral rounds.",
+    description: "A desktop app for rehearsing coding and behavioral interviews with simulated questions and coaching.",
     link: "https://github.com/Phaneendra1228/Interview-Mentor",
-    live: ""
+    live: "https://interview-mentor-rosy.vercel.app"
+  },
+  {
+    title: "DeepGuard AI",
+    tag: "Web Development",
+    description: "A deepfake detection tool for images and videos. It combines facial analysis and frequency forensics with interactive heatmaps and confidence scores.",
+    link: "https://github.com/Phaneendra1228/AI-Based-Deepfake-Detection-System",
+    live: "https://deepguard-ai-system1.vercel.app"
   }
 ];
 
 const defaultCerts = [
+  {title:"CodeSprint 2K26", org:"Audisankara", badge:"cyan", category:"Hackathon", date:"8 August 2026", pdf:"Codesprint_2k26 Nallore.pdf", description:"Participated in CodeSprint 2K26."},
+  {title:"NYXORA 2K26", org:"Malla Reddy Engineering College & Management Sciences", badge:"cyan", category:"Hackathon", date:"26–27 March 2026", pdf:"NYXORA MREM 2K26.pdf", description:"Participated in the NYXORA 2K26 hackathon."},
   {
     title: "Tech Summit, Techknow 2.0",
     org: "Knowvation Learnings Pvt. Ltd.",
@@ -161,7 +170,7 @@ const defaultCerts = [
   }
 ];
 
-const defaultResumeUrl = "resume.pdf";
+const defaultResumeUrl = "Phaneendra%20Resume.pdf";
 
 const defaultEducation = [
   {
@@ -315,6 +324,7 @@ const themes = {
 
 function applyTheme(themeName) {
   const root = document.documentElement;
+  document.body.classList.toggle('custom-theme', !!themeName && themeName !== 'default');
   const theme = themes[themeName] || themes.default;
   const isLight = document.body.classList.contains('light-mode');
   
@@ -377,17 +387,14 @@ async function loadResume() {
   const link = document.getElementById('resume-download-link');
   if (!link) return;
   
-  // Remove any download attribute to prevent browser forcing download
-  link.removeAttribute('download');
-  
+  link.download = 'Phaneendra-Resume.pdf';
   // Set offline cache instantly
   const cachedData = localStorage.getItem('custom_resume_data');
   if (cachedData) {
     link.href = cachedData;
-    link.textContent = "GET MY RESUME";
+    link.textContent = "Download Résumé";
   } else {
-    link.href = '#';
-    link.textContent = "Resume Coming Soon";
+    link.href = defaultResumeUrl;
   }
   
   try {
@@ -403,14 +410,13 @@ async function loadResume() {
           localStorage.removeItem('custom_resume_path');
         }
         link.href = resumeHref;
-        link.textContent = "GET MY RESUME";
+        link.textContent = "Download Résumé";
       } else {
         // Deleted globally or empty payload
         localStorage.removeItem('custom_resume_data');
         localStorage.removeItem('custom_resume_filename');
         localStorage.removeItem('custom_resume_path');
-        link.href = '#';
-        link.textContent = "Resume Coming Soon";
+        link.href = defaultResumeUrl;
       }
     }
   } catch (err) {
@@ -418,38 +424,12 @@ async function loadResume() {
   }
 }
 
-// Bind direct in-tab preview for the resume link
-document.addEventListener('DOMContentLoaded', () => {
-  const link = document.getElementById('resume-download-link');
-  if (link) {
-    link.removeAttribute('download');
-    link.addEventListener('click', (e) => {
-      const cachedData = localStorage.getItem('custom_resume_data');
-      if (cachedData && cachedData.startsWith('data:application/pdf;base64,')) {
-        e.preventDefault();
-        const blob = base64ToBlob(cachedData, "application/pdf");
-        if (blob) {
-          const blobUrl = URL.createObjectURL(blob);
-          window.open(blobUrl, '_blank');
-          setTimeout(() => URL.revokeObjectURL(blobUrl), 100);
-        } else {
-          window.open(cachedData, '_blank');
-        }
-      } else {
-        if (link.getAttribute('href') === '#') {
-          e.preventDefault();
-        }
-      }
-    });
-  }
-});
-
 // Mobile menu toggle
 const menuBtn = document.querySelector('.menu-btn');
 const menu = document.querySelector('.navbar .menu');
 if (menuBtn) {
   menuBtn.addEventListener('click', () => {
-    menu.classList.toggle('active');
+    menuBtn.setAttribute('aria-expanded', menu.classList.toggle('active'));
     const icon = menuBtn.querySelector('i');
     if (icon) {
       icon.classList.toggle('active');
@@ -469,6 +449,7 @@ if (menuBtn) {
 document.querySelectorAll('.navbar .menu a').forEach(a => {
   a.addEventListener('click', () => {
     menu.classList.remove('active');
+    menuBtn.setAttribute('aria-expanded', 'false');
     const icon = menuBtn ? menuBtn.querySelector('i') : null;
     if (icon) {
       icon.classList.remove('active');
@@ -480,52 +461,42 @@ document.querySelectorAll('.navbar .menu a').forEach(a => {
 
 // Theme Toggle Logic
 const themeSwitch = document.getElementById('theme-switch');
-const themeIcon = themeSwitch ? themeSwitch.querySelector('i') : null;
+const themeIcon = themeSwitch ? themeSwitch.querySelector('svg') : null;
 
 // Check for saved user preference, if any, on load of the website
-if (localStorage.getItem('theme') === 'light') {
+if (localStorage.getItem('theme') !== 'dark') {
   document.body.classList.add('light-mode');
-  if(themeIcon) { themeIcon.classList.remove('fa-sun'); themeIcon.classList.add('fa-moon'); }
+
 }
 
 if (themeSwitch && themeIcon) {
-  themeSwitch.addEventListener('click', () => {
-    document.body.classList.toggle('light-mode');
-    
-    // Re-apply theme accents for the new dark/light state
+  const updateThemeLabel = () => {
+    const target = document.body.classList.contains('light-mode') ? 'dark' : 'light';
+    themeSwitch.setAttribute('aria-label', 'Switch to ' + target + ' mode');
+  };
+  updateThemeLabel();
+  function changeTheme() {
+    const light = document.body.classList.toggle('light-mode');
     const profile = JSON.parse(localStorage.getItem('custom_profile')) || {};
-    const activeTheme = profile.theme || 'default';
-    applyTheme(activeTheme);
-
-    if (document.body.classList.contains('light-mode')) {
-      themeIcon.classList.remove('fa-sun');
-      themeIcon.classList.add('fa-moon');
-      localStorage.setItem('theme', 'light');
-    } else {
-      themeIcon.classList.remove('fa-moon');
-      themeIcon.classList.add('fa-sun');
-      localStorage.setItem('theme', 'dark');
+    applyTheme(profile.theme || 'default');
+    localStorage.setItem('theme', light ? 'light' : 'dark');
+    updateThemeLabel();
+  }
+  themeSwitch.addEventListener('click', () => {
+    if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      changeTheme();
+      return;
     }
+    const rect = themeSwitch.getBoundingClientRect();
+    const x = rect.left + rect.width / 2;
+    const y = rect.top + rect.height / 2;
+    const radius = Math.hypot(Math.max(x, innerWidth-x), Math.max(y, innerHeight-y));
+    const root = document.documentElement;
+    root.style.setProperty('--theme-origin', x + 'px ' + y + 'px');
+    root.style.setProperty('--theme-radius', Math.ceil(radius) + 'px');
+    document.startViewTransition(changeTheme);
   });
 }
-
-// Typed.js style typing effect
-let rolesList = ['Full Stack Developer,\nAI & ML Engineer :)'];
-let ri = 0, ci = 0, deleting = false;
-const typeEl = document.getElementById('typewriter');
-function typewrite() {
-  if (!typeEl) return;
-  const word = rolesList[ri] || 'Developer';
-  if (!deleting) {
-    typeEl.innerHTML = word.substring(0, ++ci).replace(/\n/g, '<br>');
-    if (ci === word.length) { deleting = true; setTimeout(typewrite, 2500); return; }
-  } else {
-    typeEl.innerHTML = word.substring(0, --ci).replace(/\n/g, '<br>');
-    if (ci === 0) { deleting = false; ri = (ri + 1) % rolesList.length; }
-  }
-  setTimeout(typewrite, deleting ? 40 : 80);
-}
-typewrite();
 
 // Dynamic Profile Loader
 function loadProfile() {
@@ -543,26 +514,19 @@ function loadProfile() {
     }
   });
   
-  // 1. Navbar brand & footer brand
-  const brandLink = document.querySelector('.navbar-brand');
-  if (brandLink) brandLink.textContent = profile.name;
-  
-  const footerBrand = document.querySelector('.footer-col h3');
-  if (footerBrand) footerBrand.textContent = profile.name;
-  
-  // 2. Hero Name
-  const heroName = document.querySelector('.home-content .text-2');
-  if (heroName) heroName.textContent = profile.name;
-  
-  // 3. Typewriter roles list update
-  if (profile.roles && profile.roles.length) {
-    rolesList = profile.roles;
-  } else {
-    rolesList = [profile.subtitle];
-  }
+  const heading = document.querySelector('#home h1');
+  const displayName = (profile.fullName || defaultProfile.fullName).trim();
+  const lastSpace = displayName.lastIndexOf(' ') + 1;
+  const highlight = document.createElement('span');
+  highlight.textContent = displayName.slice(lastSpace);
+  heading.replaceChildren(displayName.slice(0, lastSpace), highlight);
+  document.querySelector('.role').textContent = profile.subtitle.replace(' & AI', ' | AI');
+  document.querySelector('.footer-col h3').textContent = profile.fullName || defaultProfile.fullName;
   
   // 4. Hero Photo & About Photo
-  const heroImg = document.querySelector('.hero-photo img');
+  const heroImg = document.querySelector('.portrait img');
+  document.querySelector('.author img').src = profile.image || 'profile.jpg';
+  document.querySelector('.author div').firstChild.textContent = profile.fullName || defaultProfile.fullName;
   if (heroImg) {
     heroImg.src = profile.image;
     heroImg.onerror = () => { heroImg.src = 'https://avatars.githubusercontent.com/u/202120526?v=4'; };
@@ -597,7 +561,7 @@ function loadProfile() {
   
   // 7. Footer Bio
   const footerBio = document.querySelector('.footer-col p');
-  if (footerBio) footerBio.textContent = `${profile.subtitle} crafting seamless digital experiences and intelligent systems.`;
+  if (footerBio) footerBio.textContent = `${profile.subtitle}`;
   
   // 8. Footer Copyright
   const footerCopyright = document.querySelector('.footer-bottom span');
@@ -607,7 +571,8 @@ function loadProfile() {
   }
   
   // 9. Social links
-  const socialIcons = document.querySelectorAll('.social_icon li a, .social-links a');
+
+  const socialIcons = document.querySelectorAll('.networks a, .social-links a, .check-me a');
   socialIcons.forEach(a => {
     const icon = a.querySelector('i');
     if (icon) {
@@ -640,37 +605,45 @@ async function syncProfile() {
   }
 }
 
+function artworkForProject(title) {
+  return {learnflow:'learning.svg?v=2','interview mentor':'interview.svg?v=2','deepguard ai':'deepguard.svg',eduverse:'eduverse.svg',industrialsymbio:'industrialsymbio.svg','code review agent':'review-agent.svg'}[title.trim().toLowerCase()];
+}
+
+function projectRecords(){
+  const rows=JSON.parse(localStorage.getItem('custom_projects')||'[]');
+  return window.expandProjects ? window.expandProjects(rows) : rows;
+}
+function safeAsset(url){
+  return /^(https?:\/\/|data:image\/(png|jpeg|webp|gif);base64,|[\w. -]+(?:\/|$|\?))/i.test(url||'') ? url : '';
+}
+function plain(value){
+  return String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
+}
 // Load Projects from Database
 function loadProjects() {
   const grid = document.getElementById('projectsGrid');
   if (!grid) return;
   
-  const projects = JSON.parse(localStorage.getItem('custom_projects')) || [];
+  const projects = projectRecords();
   
+  document.getElementById('nProjects').textContent = projects.length;
   if (!projects.length) {
     grid.innerHTML = '<p style="text-align:center;color:#ccc;width:100%">Projects coming soon...</p>';
     return;
   }
   
-  grid.innerHTML = projects.map(p => {
-    let buttonsHtml = '';
-    if (p.live) {
-      buttonsHtml = `
-        <a href="${p.link}" target="_blank" rel="noopener" class="project-link">GitHub</a>
-        <a href="${p.live}" target="_blank" rel="noopener" class="project-link" style="background: var(--accent-gradient); color: #fff; border: none;"><span class="live-dot"></span>Live</a>
-      `;
-    } else {
-      buttonsHtml = `<a href="${p.link}" target="_blank" rel="noopener" class="project-link">View Project</a>`;
-    }
-    
+
+  grid.innerHTML = projects.slice(0, 3).map(p => {
+    const art = plain(safeAsset(p.image));
     return `
       <div class="box">
-        <span>${p.tag}</span>
+        ${art ? `<img class="work-art" src="${art}" alt="">` : ''}
+        <span class="project-kind">${plain(p.tag)}</span>
         <i class="fas fa-code"></i>
-        <h3>${p.title}</h3>
-        <p>${p.description}</p>
-        <div style="display: flex; gap: 10px; flex-wrap: wrap;">
-          ${buttonsHtml}
+        <h3>${plain(p.title)}</h3>
+        <p>${plain(p.description)}</p>
+        <div class="work-links">
+
         </div>
       </div>
     `;
@@ -739,100 +712,20 @@ if (form) {
         alertEl.classList.add('alert-error');
         alertEl.style.visibility = 'visible';
         alertEl.innerHTML = `<span class="closebtn" onclick="this.parentElement.style.visibility='hidden'">&times;</span>❌ ${errorMessage}`;
-        alertEl.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        alertEl.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'nearest' });
       } else {
         alert(errorMessage);
       }
       return;
     }
 
-    const btn = form.querySelector('button');
-    btn.textContent = 'Sending...';
-    btn.disabled = true;
-    
-    const formData = new FormData(form);
-    const object = Object.fromEntries(formData);
-    const json = JSON.stringify(object);
-    
-    try {
-      const response = await fetch('https://api.web3forms.com/submit', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          'Accept': 'application/json'
-        },
-        body: json
-      });
-      
-      if (response.ok) {
-        const newMessage = {
-          name: object.name || 'Anonymous',
-          email: object.email || 'N/A',
-          subject: object.subject || 'No Subject',
-          message: object.message || '',
-          date: new Date().toLocaleString()
-        };
-
-        // Save globally to Supabase
-        try {
-          const existing = await dbGet('messages');
-          const currentMsgs = Array.isArray(existing) ? existing : [];
-          currentMsgs.push(newMessage);
-          await dbSet('messages', currentMsgs);
-        } catch (dbErr) {
-          console.warn("Failed to save message globally:", dbErr);
-        }
-
-        // Backup locally
-        try {
-          const messages = JSON.parse(localStorage.getItem('contact_messages')) || [];
-          messages.push(newMessage);
-          localStorage.setItem('contact_messages', JSON.stringify(messages));
-        } catch (storageErr) {
-          console.warn("Failed to store message locally:", storageErr);
-        }
-
-        const alertEl = document.getElementById('alert');
-        if (alertEl) {
-          alertEl.classList.remove('alert-error');
-          alertEl.style.visibility = 'visible';
-          alertEl.innerHTML = `<span class="closebtn" onclick="this.parentElement.style.visibility='hidden'">&times;</span>✅ Your message has been sent successfully!`;
-        }
-        form.reset();
-      } else {
-        alert('There was an error sending your message. Please try again.');
-      }
-    } catch (error) {
-      alert('There was an error sending your message. Please try again.');
-    } finally {
-      btn.textContent = 'Send message';
-      btn.disabled = false;
-    }
+    const to = document.querySelector('#contact .sub-title a[href^="mailto:"]').href.split('?')[0];
+    const body = message + '\r\n\r\n' + name + '\r\n' + email;
+    window.location.href = to + '?subject=' + encodeURIComponent(subject) + '&body=' + encodeURIComponent(body);
   });
 }
 
 loadProjects();
-
-// Scroll Reveal Animations
-const observerOptions = {
-  root: null,
-  rootMargin: '0px',
-  threshold: 0.15
-};
-
-const observer = new IntersectionObserver((entries, observer) => {
-  entries.forEach(entry => {
-    if (entry.isIntersecting) {
-      entry.target.classList.add('active');
-      observer.unobserve(entry.target); // Stop observing once revealed to free up CPU/GPU
-    }
-  });
-}, observerOptions);
-
-document.querySelectorAll('section').forEach(sec => {
-  sec.classList.add('reveal');
-  observer.observe(sec);
-});
 
 // Sticky Navbar & Scroll Up Button & Scroll Progress Scroll Effect (Optimized with requestAnimationFrame & DOM Cache)
 const nav = document.querySelector('.navbar');
@@ -882,7 +775,7 @@ window.addEventListener('scroll', () => {
 // Scroll Up Button Click
 if (scrollUpBtn) {
   scrollUpBtn.addEventListener('click', () => {
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
   });
 }
 
@@ -994,31 +887,83 @@ function cropCanvas(canvas) {
 }
 
 // Load Certificates from Database
+const learningCertificates = [
+  'AI Fluency for Students', 'AI Fluency: Framework & Foundations',
+  'Building with the Claude API', 'Claude 101', 'Claude Code 101',
+  'Claude Code in Action', 'Claude Platform 101', 'Introduction to Claude Cowork'
+].map(title => ({
+  title, org:'Anthropic', category:'Learning', badge:'green', date:'', description:'',
+  pdf:'certificates/anthropic/'+title.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.pdf'
+}));
+
+function portfolioCertificates() {
+  const list = JSON.parse(localStorage.getItem('custom_certificates')) || [];
+  // Include bundled 2026 documents when an older saved list contains only the original three.
+  if (!localStorage.getItem('certificates_2026_edited') && list.length === 3 &&
+      ['Hackathon Certificate.pdf','Knowation Learning Hackathon.pdf','Certificate_Avinya.pdf'].every(pdf => list.some(c => c.pdf === pdf))) {
+    const additions = defaultCerts.filter(c => ['Codesprint_2k26 Nallore.pdf','NYXORA MREM 2K26.pdf'].includes(c.pdf));
+    list.unshift(...additions);
+  }
+  // Upgrade older saved lists once, including those loaded from Supabase.
+  if (list.length && !list.some(c => c.includesAnthropic)) {
+    list.push(...learningCertificates.filter(course => !list.some(c => c.pdf === course.pdf || c.title === course.title)));
+  }
+  return list.map(c=>({...c,includesAnthropic:true}));
+}
+function featuredCertificates(certs) {
+  const slots = [1,2,3].map(position => certs.findIndex(c=>c.homePosition===position));
+  const learning = certs.findIndex(c=>c.pdf?.endsWith('/building-with-the-claude-api.pdf'));
+  const defaults = [certs.findIndex(c=>c.badge==='yellow'), learning<0 ? certs.findIndex(c=>c.category==='Learning') : learning, ...certs.keys()];
+  slots.forEach((index,i)=>{
+    if(index<0) slots[i]=defaults.find(n=>n>=0&&!slots.includes(n))??-1;
+  });
+  return slots.filter(index=>index>=0);
+}
+
 function loadCertificates() {
   const grid = document.getElementById('certificatesGrid');
   if (!grid) return;
   
-  const certs = JSON.parse(localStorage.getItem('custom_certificates')) || [];
-  
+  const certs = portfolioCertificates();
+  document.getElementById('nCerts').textContent = certs.length;
   if (!certs.length) {
     grid.innerHTML = '<p style="text-align:center;color:#ccc;width:100%">Certificates coming soon...</p>';
     return;
   }
   
+  const previews = new Map([
+    ['Knowation Learning Hackathon.pdf', 'Knowation Learning Hackathon.jpg'],
+    ['Hackathon Certificate.pdf', 'Hackathon Certificate.jpg'],
+    ['Certificate_Avinya.pdf', 'Certificate_Avinya.jpg'],
+    ['Codesprint_2k26 Nallore.pdf', 'Codesprint_2k26 Nallore.jpg'],
+    ['NYXORA MREM 2K26.pdf', 'NYXORA MREM 2K26.jpg']
+  ]);
   grid.innerHTML = certs.map(c => {
+    const filename = (c.pdf || '').split(/[?#]/)[0].split('/').pop().replaceAll('%20', ' ');
+    const preview = learningCertificates.some(course=>course.pdf===c.pdf) ? c.pdf.slice(0,-4)+'.jpg' : previews.get(filename);
+    const portraitPage = filename === 'Hackathon Certificate.pdf' || filename === 'Codesprint_2k26 Nallore.pdf';
     return `
       <a href="${c.pdf}" target="_blank" rel="noopener noreferrer" class="cert-card">
         <div class="cert-preview">
           <img class="cert-img" src="" alt="${c.title} Certificate" data-pdf="${c.pdf}">
         </div>
         <div class="cert-body">
+          <div class="award-art" aria-hidden="true">
+            ${preview ? `<div class="paper"><img class="${portraitPage ? 'letterbox' : ''}" loading="lazy" src="${preview}" alt=""></div>` : ''}
+            <svg viewBox="0 0 100 100" fill="none">
+              <path d="M30 56 17 93l18-6 10 10 9-36M70 56l13 37-18-6-10 10-9-36" fill="currentColor"/>
+              <circle cx="50" cy="41" r="36" fill="currentColor" stroke="white" stroke-width="3"/>
+              <circle cx="50" cy="41" r="29" stroke="white" stroke-opacity=".6" stroke-width="2" stroke-dasharray="2 3"/>
+              <path d="m50 20 6 13 15 2-11 11 3 15-13-7-13 7 3-15-11-11 15-2z" fill="white"/>
+            </svg>
+          </div>
           <div class="cert-title-row">
             <h3>${c.title}</h3>
-            <span class="cert-badge cert-badge--${c.badge}">${c.badge === 'cyan' ? 'Certificate of Participation' : c.badge === 'yellow' ? 'Certificate of Merit' : 'Certificate of Participation'}</span>
+            <span class="cert-badge cert-badge--${c.badge}">${c.category === 'Learning' ? 'Certificate of Completion' : c.badge === 'yellow' ? 'Certificate of Merit' : 'Certificate of Participation'}</span>
           </div>
           <p class="cert-org"><i class="fas fa-university"></i> ${c.org}</p>
-          <p class="cert-date"><i class="far fa-calendar-alt"></i> ${c.date}</p>
-          <p class="cert-desc">${c.description}</p>
+          <p class="cert-date" ${c.date ? "" : "hidden"}><i class="far fa-calendar-alt"></i> ${c.date}</p>
+          <p class="cert-desc" ${c.description ? "" : "hidden"}>${c.description}</p>
         </div>
       </a>
     `;
@@ -1044,7 +989,7 @@ function loadCertificates() {
     });
   });
 
-  if (typeof pdfjsLib !== 'undefined') {
+  if (grid.querySelector('.cert-preview')?.offsetHeight && typeof pdfjsLib !== 'undefined') {
     pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
     
     // Asynchronously render a single PDF page to an image
@@ -1133,11 +1078,13 @@ function loadBlogs() {
   grid.innerHTML = blogs.map(b => {
     return `
       <div class="blog-container">
-        <div class="blog-image">
-          <img src="${b.image}" alt="Blog Image" loading="lazy" onerror="this.src='profile.jpg'">
-        </div>
+        <button type="button" class="blog-image" aria-haspopup="dialog">
+          <img src="${b.image}" alt="" loading="lazy" onerror="this.onerror=null;this.src='profile.jpg'">
+          <span>View full image &#8599;</span>
+        </button>
         <div class="blog-content">
           <span class="blog-date">${b.date}</span>
+          ${/codestorm/i.test(b.title) && /2nd prize/i.test(b.title) ? '<span class="prize">2nd prize &middot; CodeStorm 2K25</span>' : ''}
           <h3 class="blog-post-title">${b.title}</h3>
           <hr class="blog-divider">
           <p class="blog-text">${b.text}</p>
@@ -1149,18 +1096,21 @@ function loadBlogs() {
 
 // Sync Projects globally to Supabase
 async function syncProjectsToGlobalDB(projects) {
-  const ok = await dbSet('projects_data', projects);
-  if (!ok) {
-    alert('⚠️ Projects saved locally, but failed to sync to Supabase. Check supabase-config.js.');
-  }
+  localStorage.setItem('projects_pending','1');
+  projectSyncStatus('Saving…');
+  const ok = await dbSet('projects_data', projects).catch(()=>false);
+  if(ok && JSON.stringify(projects)===localStorage.getItem('custom_projects'))localStorage.removeItem('projects_pending');
+  projectSyncStatus(ok?'Saved & synced':'Saved locally');
   return ok;
 }
 
 // Sync Certificates globally to Supabase
-async function syncCertificatesToGlobalDB(certs) {
-  const ok = await dbSet('certs_data', certs);
-  if (!ok) {
-    alert('⚠️ Certificates saved locally, but failed to sync to Supabase. Check supabase-config.js.');
+async function syncCertificatesToGlobalDB(certs, quiet=false) {
+  localStorage.setItem('certificates_pending','1');
+  const ok = await dbSet('certs_data', certs).catch(()=>false);
+  if(ok && JSON.stringify(certs)===localStorage.getItem('custom_certificates'))localStorage.removeItem('certificates_pending');
+  if (!ok && !quiet) {
+    alert('Certificates saved locally. Save the homepage selection to retry sync.');
   }
   return ok;
 }
@@ -1192,7 +1142,7 @@ function loadEducation() {
         <i class="fas fa-graduation-cap"></i>
         <span>${e.duration}</span>
         <h3>${e.degree}</h3>
-        <p>${e.description} at <strong>${e.institution}</strong></p>
+        <p><strong>${e.institution}</strong>${e.description && !e.description.toLowerCase().includes(e.institution.toLowerCase()) ? ' &middot; ' + e.description : ''}</p>
       </div>
     `;
   }).join('');
@@ -1204,7 +1154,7 @@ async function syncProjects() {
   
   try {
     const payload = await dbGet('projects_data');
-    if (payload && Array.isArray(payload)) {
+    if (!localStorage.getItem('projects_pending') && payload && Array.isArray(payload)) {
       localStorage.setItem('custom_projects', JSON.stringify(payload));
       loadProjects(); // Render with latest database payload
     }
@@ -1218,8 +1168,9 @@ async function syncCertificates() {
   loadCertificates(); // Render immediately from local cache
   
   try {
+    const before = localStorage.getItem('custom_certificates');
     const payload = await dbGet('certs_data');
-    if (payload && Array.isArray(payload)) {
+    if (!localStorage.getItem('certificates_pending') && before===localStorage.getItem('custom_certificates') && Array.isArray(payload)) {
       localStorage.setItem('custom_certificates', JSON.stringify(payload));
       loadCertificates(); // Render with latest database payload
     }
@@ -1277,154 +1228,6 @@ document.addEventListener('DOMContentLoaded', () => {
   syncProfile();
 });
 
-// ===== PRELOADER LOGIC & CANVAS CONSTELLATION =====
-(function() {
-  const canvas = document.getElementById('preloader-canvas');
-  if (!canvas) return;
-
-  const ctx = canvas.getContext('2d');
-  let particles = [];
-  const particleCount = window.innerWidth < 768 ? 35 : 65;
-  let active = true;
-
-  function resize() {
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-  }
-  resize();
-  window.addEventListener('resize', resize);
-
-  class Particle {
-    constructor() {
-      this.x = Math.random() * canvas.width;
-      this.y = Math.random() * canvas.height;
-      this.vx = (Math.random() - 0.5) * 0.7;
-      this.vy = (Math.random() - 0.5) * 0.7;
-      this.radius = Math.random() * 2 + 1;
-    }
-    update() {
-      this.x += this.vx;
-      this.y += this.vy;
-      if (this.x < 0 || this.x > canvas.width) this.vx *= -1;
-      if (this.y < 0 || this.y > canvas.height) this.vy *= -1;
-    }
-    draw() {
-      ctx.beginPath();
-      ctx.arc(this.x, this.y, this.radius, 0, Math.PI * 2);
-      ctx.fillStyle = 'rgba(249, 202, 36, 0.7)';
-      ctx.shadowColor = '#f9ca24';
-      ctx.shadowBlur = 6;
-      ctx.fill();
-      ctx.shadowBlur = 0;
-    }
-  }
-
-  for (let i = 0; i < particleCount; i++) {
-    particles.push(new Particle());
-  }
-
-  function animate() {
-    if (!active) return;
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    // Draw lines
-    const maxDist = 115;
-    for (let i = 0; i < particles.length; i++) {
-      for (let j = i + 1; j < particles.length; j++) {
-        const dx = particles[i].x - particles[j].x;
-        const dy = particles[i].y - particles[j].y;
-        const dist = Math.hypot(dx, dy);
-        if (dist < maxDist) {
-          ctx.beginPath();
-          ctx.moveTo(particles[i].x, particles[i].y);
-          ctx.lineTo(particles[j].x, particles[j].y);
-          ctx.strokeStyle = `rgba(249, 202, 36, ${0.16 * (1 - dist / maxDist)})`;
-          ctx.lineWidth = 0.8;
-          ctx.stroke();
-        }
-      }
-    }
-
-    // Update and draw particles
-    particles.forEach(p => {
-      p.update();
-      p.draw();
-    });
-
-    requestAnimationFrame(animate);
-  }
-  animate();
-
-  // Status text rotation
-  const statuses = [
-    "INITIALIZING ENVIRONMENT...",
-    "LOADING INTELLIGENCE...",
-    "TRAINING MODEL...",
-    "OPTIMIZING INTERACTIVE CORE...",
-    "LAUNCHING EXPERIENCE..."
-  ];
-  const statusEl = document.getElementById('preloader-status');
-  let statusIdx = 0;
-
-  const statusInterval = setInterval(() => {
-    if (statusEl) {
-      statusIdx = (statusIdx + 1) % statuses.length;
-      statusEl.style.opacity = 0;
-      setTimeout(() => {
-        statusEl.textContent = statuses[statusIdx];
-        statusEl.style.opacity = 0.85;
-      }, 150);
-    }
-  }, 750);
-
-  // Fade out preloader when page finishes loading (with race condition checks)
-  let isWindowLoaded = document.readyState === 'complete' || document.readyState === 'interactive';
-  window.addEventListener('load', () => {
-    isWindowLoaded = true;
-  });
-
-  function dismissPreloader() {
-    if (!active) return; // already dismissed
-    clearInterval(statusInterval);
-    const preloader = document.getElementById('preloader');
-    if (preloader) {
-      preloader.classList.add('fade-out');
-      
-      setTimeout(() => {
-        active = false; // stop canvas animation loop
-        
-        // Release body and html scroll locking only after preloader is completely gone
-        document.body.classList.remove('loading');
-        document.documentElement.classList.remove('loading');
-        
-        preloader.remove();
-        
-        // Silky-smooth hardware-accelerated scroll back to home section
-        if (typeof window.smoothScrollToTop === 'function') {
-          window.smoothScrollToTop();
-        }
-      }, 800);
-    }
-  }
-
-  // Guarantee minimum display time of 3.2 seconds for aesthetic impact
-  setTimeout(() => {
-    function checkAndFade() {
-      if (isWindowLoaded || document.readyState === 'complete' || document.readyState === 'interactive') {
-        dismissPreloader();
-      } else {
-        setTimeout(checkAndFade, 200);
-      }
-    }
-    checkAndFade();
-  }, 3200);
-
-  // Bulletproof fail-safe: Force hide preloader after a maximum of 5 seconds to prevent loading lock
-  setTimeout(() => {
-    dismissPreloader();
-  }, 5000);
-})();
-
 // ===== ADMIN PANEL LOGIC =====
 (function() {
   const adminFloatBtn = document.getElementById('admin-float-btn');
@@ -1450,24 +1253,6 @@ document.addEventListener('DOMContentLoaded', () => {
   const adminPasswordInput = document.getElementById('admin-password');
   const loginError = document.getElementById('login-error');
   const logoutBtn = document.getElementById('btn-admin-logout');
-  
-  // Tab Switching
-  const tabBtnProjects = document.getElementById('tab-btn-projects');
-  const tabBtnProfile = document.getElementById('tab-btn-profile');
-  const tabBtnEducation = document.getElementById('tab-btn-education');
-  const tabBtnCerts = document.getElementById('tab-btn-certs');
-  const tabBtnBlog = document.getElementById('tab-btn-blog');
-  const tabBtnResume = document.getElementById('tab-btn-resume');
-  const tabBtnMessages = document.getElementById('tab-btn-messages');
-  const tabBtnAnalytics = document.getElementById('tab-btn-analytics');
-  const tabProjects = document.getElementById('tab-projects');
-  const tabProfile = document.getElementById('tab-profile');
-  const tabEducation = document.getElementById('tab-education');
-  const tabCerts = document.getElementById('tab-certs');
-  const tabBlog = document.getElementById('tab-blog');
-  const tabResume = document.getElementById('tab-resume');
-  const tabMessages = document.getElementById('tab-messages');
-  const tabAnalytics = document.getElementById('tab-analytics');
   
   // Dashboard lists
   const adminProjectsList = document.getElementById('admin-projects-list');
@@ -1619,31 +1404,13 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   }
   
-  // Tabs management
-  const allTabs = [
-    { btn: tabBtnProjects, content: tabProjects },
-    { btn: tabBtnProfile, content: tabProfile },
-    { btn: tabBtnEducation, content: tabEducation },
-    { btn: tabBtnCerts, content: tabCerts },
-    { btn: tabBtnBlog, content: tabBlog },
-    { btn: tabBtnResume, content: tabResume },
-    { btn: tabBtnMessages, content: tabMessages },
-    { btn: tabBtnAnalytics, content: tabAnalytics }
-  ];
-
-  allTabs.forEach(tab => {
-    if (tab.btn) {
-      tab.btn.addEventListener('click', () => {
-        allTabs.forEach(t => {
-          if (t.btn) t.btn.classList.remove('active');
-          if (t.content) t.content.classList.remove('active');
-        });
-        tab.btn.classList.add('active');
-        if (tab.content) tab.content.classList.add('active');
-      });
-    }
+  dashboardModal.querySelector('.admin-tabs').addEventListener('click', event => {
+    const button=event.target.closest('.tab-btn');
+    if(!button)return;
+    dashboardModal.querySelectorAll('.tab-btn').forEach(el=>el.classList.toggle('active',el===button));
+    dashboardModal.querySelectorAll('.tab-content').forEach(el=>el.classList.toggle('active',el.id===button.dataset.tab));
   });
-  
+
   // Open Dashboard Controls
   function openDashboard() {
     renderDashboardLists();
@@ -1706,7 +1473,7 @@ document.addEventListener('DOMContentLoaded', () => {
             <div class="admin-item" style="flex-direction: column; align-items: flex-start; gap: 8px; padding: 15px; margin-bottom: 5px;">
               <div style="display: flex; justify-content: space-between; width: 100%; align-items: center;">
                 <h5 style="color: var(--accent-color); font-size: 14px; font-weight: 600; margin: 0;">${escapeHtml(m.name)}</h5>
-                <button class="btn-del" onclick="deleteMessage(${idx})" style="background: transparent; border: none; cursor: pointer; padding: 5px; font-size: 14px; color: #ef4444;"><i class="fas fa-trash-alt"></i></button>
+                <button class="btn-del" onclick="deleteMessage(${idx})" style="background: transparent; border: none; cursor: pointer; padding: 5px; font-size: 14px; color: #ef4444;">Delete</button>
               </div>
               <div style="font-size: 12px; color: var(--info-color); font-weight: 500;">Email: <a href="mailto:${escapeHtml(m.email)}" style="color: var(--info-color); text-decoration: underline;">${escapeHtml(m.email)}</a></div>
               <div style="font-size: 12px; color: var(--text-muted); font-weight: 500;">Subject: ${escapeHtml(m.subject)}</div>
@@ -1728,7 +1495,7 @@ document.addEventListener('DOMContentLoaded', () => {
           <div class="admin-item" style="flex-direction: column; align-items: flex-start; gap: 8px; padding: 15px; margin-bottom: 5px;">
             <div style="display: flex; justify-content: space-between; width: 100%; align-items: center;">
               <h5 style="color: var(--accent-color); font-size: 14px; font-weight: 600; margin: 0;">${escapeHtml(m.name)} (Offline)</h5>
-              <button class="btn-del" onclick="deleteMessage(${idx})" style="background: transparent; border: none; cursor: pointer; padding: 5px; font-size: 14px; color: #ef4444;"><i class="fas fa-trash-alt"></i></button>
+              <button class="btn-del" onclick="deleteMessage(${idx})" style="background: transparent; border: none; cursor: pointer; padding: 5px; font-size: 14px; color: #ef4444;">Delete</button>
             </div>
             <div style="font-size: 12px; color: var(--info-color); font-weight: 500;">Email: <a href="mailto:${escapeHtml(m.email)}" style="color: var(--info-color); text-decoration: underline;">${escapeHtml(m.email)}</a></div>
             <div style="font-size: 12px; color: var(--text-muted); font-weight: 500;">Subject: ${escapeHtml(m.subject)}</div>
@@ -1741,9 +1508,64 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   // Render Project/Cert/Message lists inside dashboard
+  const picker = document.getElementById('certificate-picks');
+  const slots = picker.querySelector('.cert-slots');
+  const notice = picker.querySelector('output');
+  const savePicks = picker.querySelector('[type=submit]');
+  let selection = [];
+  let snapshot;
+  function showPicks(certs) {
+    snapshot = localStorage.getItem('custom_certificates');
+    selection = featuredCertificates(certs);
+    slots.replaceChildren();
+    selection.forEach((index,i)=>{
+      const label = document.createElement('label');
+      label.append('Position '+(i+1));
+      const select = document.createElement('select');
+      certs.forEach((cert,n)=>select.add(new Option(cert.title+' · '+cert.org,n)));
+      select.value = index;
+      select.onchange = ()=>{
+        const next = Number(select.value);
+        const other = selection.indexOf(next);
+        if(other>=0){
+          selection[other]=selection[i];
+          slots.querySelectorAll('select')[other].value=selection[i];
+        }
+        selection[i]=next;
+        notice.textContent='Unsaved changes';
+      };
+      label.append(select);
+      slots.append(label);
+    });
+    savePicks.disabled=!selection.length;
+    notice.textContent=localStorage.getItem('certificates_pending')?'Saved locally · save again to sync':'';
+  }
+  document.getElementById('tab-btn-certs').addEventListener('click',()=>{if(snapshot!==localStorage.getItem('custom_certificates'))showPicks(portfolioCertificates())});
+  picker.querySelector('.undo').onclick=()=>showPicks(portfolioCertificates());
+  picker.onsubmit=async event=>{
+    event.preventDefault();
+    const certs=portfolioCertificates();
+    if(snapshot!==localStorage.getItem('custom_certificates')){
+      renderDashboardLists();
+      notice.textContent='Certificates changed. Review the updated list and choose again.';
+      return;
+    }
+    certs.forEach((cert,index)=>cert.homePosition=selection.indexOf(index)+1);
+    try{
+      localStorage.setItem('custom_certificates',JSON.stringify(certs));
+      loadCertificates();
+      showPicks(certs);
+      savePicks.disabled=true;
+      notice.textContent='Saving…';
+      const ok=await syncCertificatesToGlobalDB(certs,true);
+      if(notice.textContent==='Saving…') notice.textContent=ok?'Saved & synced':'Saved locally · save again to sync';
+    }catch{
+      notice.textContent='Unable to save. Check available browser storage.';
+    }finally{savePicks.disabled=false}
+  };
   function renderDashboardLists() {
-    const projects = JSON.parse(localStorage.getItem('custom_projects')) || [];
-    const certs = JSON.parse(localStorage.getItem('custom_certificates')) || [];
+    const projects = projectRecords();
+    const certs = portfolioCertificates();
     
     // Render Projects list
     if (adminProjectsList) {
@@ -1752,19 +1574,21 @@ document.addEventListener('DOMContentLoaded', () => {
       } else {
         adminProjectsList.innerHTML = projects.map((p, idx) => `
           <div class="admin-item">
+            ${safeAsset(p.image) ? `<img class="admin-thumb" src="${plain(p.image)}" alt="">` : ""}
             <div class="admin-item-info">
-              <h5>${p.title}</h5>
-              <span>${p.tag}</span>
+              <h5>${plain(p.title)}</h5>
+              <span>${idx<3?"Featured · ":""}${plain(p.tag)}</span>
             </div>
             <div class="admin-item-actions">
-              <button class="btn-edit" onclick="editProject(${idx})"><i class="fas fa-edit" style="color: #06b6d4;"></i></button>
-              <button class="btn-del" onclick="deleteProject(${idx})"><i class="fas fa-trash-alt" style="color: #ef4444;"></i></button>
+              <button class="btn-edit" onclick="editProject(${idx})">Edit</button>
+              <button class="btn-del" onclick="deleteProject(${idx})">Delete</button>
             </div>
           </div>
         `).join('');
       }
     }
     
+    showPicks(certs);
     // Render Certificates list
     if (adminCertsList) {
       if (!certs.length) {
@@ -1777,8 +1601,8 @@ document.addEventListener('DOMContentLoaded', () => {
               <span>${c.org}</span>
             </div>
             <div class="admin-item-actions">
-              <button class="btn-edit" onclick="editCertificate(${idx})"><i class="fas fa-edit" style="color: #06b6d4;"></i></button>
-              <button class="btn-del" onclick="deleteCertificate(${idx})"><i class="fas fa-trash-alt" style="color: #ef4444;"></i></button>
+              <button class="btn-edit" onclick="editCertificate(${idx})">Edit</button>
+              <button class="btn-del" onclick="deleteCertificate(${idx})">Delete</button>
             </div>
           </div>
         `).join('');
@@ -1798,8 +1622,8 @@ document.addEventListener('DOMContentLoaded', () => {
               <span>${e.institution} (${e.duration})</span>
             </div>
             <div class="admin-item-actions">
-              <button class="btn-edit" onclick="editEducation(${idx})"><i class="fas fa-edit" style="color: #06b6d4;"></i></button>
-              <button class="btn-del" onclick="deleteEducation(${idx})"><i class="fas fa-trash-alt" style="color: #ef4444;"></i></button>
+              <button class="btn-edit" onclick="editEducation(${idx})">Edit</button>
+              <button class="btn-del" onclick="deleteEducation(${idx})">Delete</button>
             </div>
           </div>
         `).join('');
@@ -1819,8 +1643,8 @@ document.addEventListener('DOMContentLoaded', () => {
               <span>${b.date}</span>
             </div>
             <div class="admin-item-actions">
-              <button class="btn-edit" onclick="editBlog(${idx})"><i class="fas fa-edit" style="color: #06b6d4;"></i></button>
-              <button class="btn-del" onclick="deleteBlog(${idx})"><i class="fas fa-trash-alt" style="color: #ef4444;"></i></button>
+              <button class="btn-edit" onclick="editBlog(${idx})">Edit</button>
+              <button class="btn-del" onclick="deleteBlog(${idx})">Delete</button>
             </div>
           </div>
         `).join('');
@@ -1834,7 +1658,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Expose CRUD actions globally so onclick handles work
   window.deleteProject = async function(idx) {
     if (confirm('Are you sure you want to delete this project?')) {
-      const projects = JSON.parse(localStorage.getItem('custom_projects')) || [];
+      const projects = projectRecords();
       projects.splice(idx, 1);
       localStorage.setItem('custom_projects', JSON.stringify(projects));
       renderDashboardLists();
@@ -1845,8 +1669,9 @@ document.addEventListener('DOMContentLoaded', () => {
   
   window.deleteCertificate = async function(idx) {
     if (confirm('Are you sure you want to delete this certificate?')) {
-      const certs = JSON.parse(localStorage.getItem('custom_certificates')) || [];
+      const certs = portfolioCertificates();
       certs.splice(idx, 1);
+      localStorage.setItem('certificates_2026_edited','1');
       localStorage.setItem('custom_certificates', JSON.stringify(certs));
       renderDashboardLists();
       loadCertificates();
@@ -1946,15 +1771,17 @@ document.addEventListener('DOMContentLoaded', () => {
   if (projectForm) {
     projectForm.addEventListener('submit', async (e) => {
       e.preventDefault();
-      const btn = projectForm.querySelector('button');
+      const btn = projectForm.querySelector('[type=submit]');
       const originalText = btn.innerHTML;
       btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
       btn.disabled = true;
 
       const idx = document.getElementById('project-edit-index').value;
-      const projects = JSON.parse(localStorage.getItem('custom_projects')) || [];
+      const projects = projectRecords();
       
       const newProj = {
+        ...studyFields(),
+        ...(idx!==""?{slug:projects[Number(idx)].slug}:{}),
         title: document.getElementById('form-proj-title').value,
         tag: document.getElementById('form-proj-category').value,
         link: document.getElementById('form-proj-link').value,
@@ -1962,18 +1789,16 @@ document.addEventListener('DOMContentLoaded', () => {
         description: document.getElementById('form-proj-desc').value
       };
       
-      if (idx !== "") {
-        projects[parseInt(idx)] = newProj;
-      } else {
-        projects.push(newProj);
-      }
-      
-      localStorage.setItem('custom_projects', JSON.stringify(projects));
-      projFormModal.classList.remove('active');
-      renderDashboardLists();
-      loadProjects();
-
-      await syncProjectsToGlobalDB(projects);
+      try {
+        if(idx!=="")projects.splice(Number(idx),1);
+        if(!newProj.title.trim()||projects.some(p=>p.slug===newProj.slug||p.title.trim().toLowerCase()===newProj.title.trim().toLowerCase()))throw Error('Choose a different project title.');
+        projects.splice(Number(document.querySelector('#study-position').value)-1,0,newProj);
+        localStorage.setItem('custom_projects', JSON.stringify(projects));
+        projFormModal.classList.remove('active');
+        renderDashboardLists();
+        loadProjects();
+        await syncProjectsToGlobalDB(projects);
+      } catch(error){alert(error.message)}
       btn.innerHTML = originalText;
       btn.disabled = false;
     });
@@ -2093,19 +1918,22 @@ document.addEventListener('DOMContentLoaded', () => {
         }
 
         const idx = document.getElementById('cert-edit-index').value;
-        const certs = JSON.parse(localStorage.getItem('custom_certificates')) || [];
+        const certs = portfolioCertificates();
         
         const newCert = {
+          includesAnthropic: true,
           title: document.getElementById('form-cert-title').value,
           org: document.getElementById('form-cert-org').value,
           badge: document.getElementById('form-cert-badge-type').value,
+          category: document.getElementById('cert-kind').value,
           date: document.getElementById('form-cert-date').value,
           pdf: certPdfUrl,
           description: document.getElementById('form-cert-desc').value
         };
         
         if (idx !== "") {
-          certs[parseInt(idx)] = newCert;
+          newCert.homePosition = certs[Number(idx)].homePosition;
+          certs[Number(idx)] = newCert;
         } else {
           certs.push(newCert);
         }
@@ -2326,8 +2154,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const downloadLink = document.getElementById('resume-download-link');
         if (downloadLink) {
           downloadLink.href = uploaded.url;
-          downloadLink.textContent = "GET MY RESUME";
-          downloadLink.removeAttribute('download');
+          downloadLink.textContent = "Download Résumé";
+          downloadLink.download = 'Phaneendra-Resume.pdf';
         }
 
         alert('✅ Resume uploaded to Supabase and synchronized across all devices!');
@@ -2358,7 +2186,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Delete Resume Trigger
   if (btnDeleteResume) {
     btnDeleteResume.addEventListener('click', async () => {
-      if (!confirm("Are you sure you want to delete your resume? This will permanently remove it from all devices and show 'Resume Coming Soon' on the live website.")) {
+      if (!confirm("Are you sure you want to delete your resume? This will permanently remove it from all devices and restore the bundled PDF on the live website.")) {
         return;
       }
       
@@ -2376,9 +2204,9 @@ document.addEventListener('DOMContentLoaded', () => {
       // Update link on live site
       const downloadLink = document.getElementById('resume-download-link');
       if (downloadLink) {
-        downloadLink.href = '#';
-        downloadLink.textContent = "Resume Coming Soon";
-        downloadLink.removeAttribute('download');
+        downloadLink.href = defaultResumeUrl;
+        downloadLink.textContent = "Download Résumé";
+        downloadLink.download = 'Phaneendra-Resume.pdf';
       }
       
       // Delete from Supabase
@@ -2418,6 +2246,7 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('form-proj-link').value = "";
       document.getElementById('form-proj-live').value = "";
       document.getElementById('form-proj-desc').value = "";
+      populateStudy({},projectRecords().length);
       projFormModal.classList.add('active');
     });
   }
@@ -2429,6 +2258,7 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('cert-edit-index').value = "";
       document.getElementById('form-cert-title').value = "";
       document.getElementById('form-cert-org').value = "";
+      document.getElementById('cert-kind').value = 'Hackathon';
       document.getElementById('form-cert-badge-type').value = "cyan";
       document.getElementById('form-cert-date').value = "";
       document.getElementById('form-cert-desc').value = "";
@@ -2486,7 +2316,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Edit handlers
   window.editProject = function(idx) {
-    const projects = JSON.parse(localStorage.getItem('custom_projects')) || [];
+    const projects = projectRecords();
     const p = projects[idx];
     if (p) {
       document.getElementById('project-form-title').textContent = "Edit Project";
@@ -2496,18 +2326,20 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('form-proj-link').value = p.link;
       document.getElementById('form-proj-live').value = p.live || "";
       document.getElementById('form-proj-desc').value = p.description;
+      populateStudy(p,idx);
       projFormModal.classList.add('active');
     }
   };
   
   window.editCertificate = function(idx) {
-    const certs = JSON.parse(localStorage.getItem('custom_certificates')) || [];
+    const certs = portfolioCertificates();
     const c = certs[idx];
     if (c) {
       document.getElementById('cert-form-title').textContent = "Edit Certificate";
       document.getElementById('cert-edit-index').value = idx;
       document.getElementById('form-cert-title').value = c.title;
       document.getElementById('form-cert-org').value = c.org;
+      document.getElementById('cert-kind').value = c.category || 'Hackathon';
       document.getElementById('form-cert-badge-type').value = c.badge;
       document.getElementById('form-cert-date').value = c.date;
       document.getElementById('form-cert-desc').value = c.description;
@@ -2736,7 +2568,7 @@ document.addEventListener('DOMContentLoaded', () => {
   
   if (btnExportConfig) {
     btnExportConfig.addEventListener('click', () => {
-      const projects = localStorage.getItem('custom_projects');
+      const projects = JSON.stringify(projectRecords());
       const certs = localStorage.getItem('custom_certificates');
       const education = localStorage.getItem('custom_education');
       const profile = localStorage.getItem('custom_profile') || JSON.stringify(defaultProfile);
@@ -2789,13 +2621,9 @@ const defaultEducation = ${education};`;
   // Update toggle button icon state based on isSpeechEnabled
   const updateVoiceIcon = () => {
     if (!toggleVoiceBtn) return;
-    if (isSpeechEnabled) {
-      toggleVoiceBtn.innerHTML = '<i class="fas fa-volume-up"></i>';
-      toggleVoiceBtn.title = "Mute AI voice";
-    } else {
-      toggleVoiceBtn.innerHTML = '<i class="fas fa-volume-mute"></i>';
-      toggleVoiceBtn.title = "Unmute AI voice";
-    }
+    toggleVoiceBtn.setAttribute('aria-pressed', String(isSpeechEnabled));
+    toggleVoiceBtn.title = isSpeechEnabled ? 'Mute voice' : 'Enable voice';
+    toggleVoiceBtn.hidden = !('speechSynthesis' in window);
   };
 
   // Speak the chatbot response using Web Speech Synthesis API
@@ -2883,37 +2711,50 @@ const defaultEducation = ${education};`;
     });
   }
 
-  // Clear chat history and restore the initial greeting
-  const resetChat = () => {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-    }
-    if (chatHistory) {
-      chatHistory.innerHTML = `
-        <!-- Welcome Message -->
-        <div class="chat-message ai-message">
-          <div class="msg-bubble">
-            Hello! 👋 I'm Phaneendra's AI Assistant. I can tell you all about his projects, skills, education, certifications, and how to get in touch! How can I help you today?
-          </div>
-        </div>
-      `;
-    }
-    if (chatInput) {
-      chatInput.value = '';
-    }
-  };
-
-  // Toggle chat window
-  bubble.addEventListener('click', () => {
-    windowEl.classList.toggle('active');
-    if (windowEl.classList.contains('active')) {
-      resetChat();
-      setTimeout(() => chatInput.focus(), 300);
-    }
-  });
-
-  closeBtn.addEventListener('click', () => {
+  const newChat = document.getElementById('new-chat');
+  let pendingReply;
+  let pendingScroll;
+  function stopAudio() {
+    window.speechSynthesis?.cancel();
+    recognition?.abort();
+  }
+  function minimize() {
     windowEl.classList.remove('active');
+    windowEl.inert = true;
+    bubble.setAttribute('aria-expanded','false');
+    clearTimeout(pendingScroll);
+    stopAudio();
+    requestAnimationFrame(() => {
+      if (windowEl.inert) bubble.focus({preventScroll:true});
+    });
+  }
+  bubble.addEventListener('click', () => {
+    if (windowEl.classList.contains('active')) return minimize();
+    windowEl.inert = false;
+    windowEl.classList.add('active');
+    bubble.setAttribute('aria-expanded','true');
+    const target = matchMedia('(pointer: coarse)').matches ? closeBtn : chatInput;
+    const previous = document.activeElement;
+    setTimeout(() => {
+      if (!windowEl.inert && (document.activeElement === previous || document.activeElement === document.body)) {
+        target.focus({preventScroll:true});
+      }
+    }, matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : 260);
+  });
+  closeBtn.addEventListener('click', minimize);
+  document.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && !windowEl.inert && !document.querySelector('dialog[open], .admin-modal.active')) minimize();
+  });
+  newChat.addEventListener('click', () => {
+    clearTimeout(pendingReply);
+    clearTimeout(pendingScroll);
+    pendingReply = null;
+    stopAudio();
+    windowEl.classList.remove('in-conversation');
+    chatHistory.replaceChildren();
+    chatInput.value = '';
+    chatBody.scrollTop = 0;
+    chatInput.focus({preventScroll:true});
   });
 
   // Get dynamic content from site configuration
@@ -2927,8 +2768,8 @@ const defaultEducation = ${education};`;
       linkedin: "https://www.linkedin.com/in/jujjavarapu-naga-venkata-phaneendra-7416a232a/"
     };
     
-    const projects = JSON.parse(localStorage.getItem('custom_projects')) || [];
-    const certs = JSON.parse(localStorage.getItem('custom_certificates')) || [];
+    const projects = projectRecords();
+    const certs = portfolioCertificates();
     
     return { profile, projects, certs };
   };
@@ -2958,8 +2799,7 @@ const defaultEducation = ${education};`;
       chatHistory.appendChild(msgDiv);
     }
     
-    // Auto scroll to bottom
-    chatBody.scrollTop = chatBody.scrollHeight;
+    return msgDiv;
   };
 
   // Show thinking indicator
@@ -2996,7 +2836,11 @@ const defaultEducation = ${education};`;
     
     // Resume download / CV
     if (['resume', 'cv', 'pdf', 'biodata'].some(w => query.includes(w))) {
-      return `Phaneendra's professional resume is fully loaded and ready to download! <br><br>👉 Click the "GET MY RESUME" button in the About Me section to preview and download the PDF directly in a new tab.`;
+      return 'You can download Phaneendra&rsquo;s r&eacute;sum&eacute; directly here.<br><button class="chat-resume">Download r&eacute;sum&eacute; &darr;</button>';
+    }
+
+    if (['contact', 'hire', 'email', 'phone', 'job', 'reach', 'linkedin', 'insta', 'mail'].some(w => query.includes(w))) {
+      return '<strong>Get in touch</strong><br>Phaneendra is open to internships and collaborations.<br><br><a href="mailto:' + profile.email + '">' + profile.email + '</a><br><a href="' + profile.linkedin + '" target="_blank" rel="noopener">LinkedIn &#8599;</a><br><a href="' + profile.github + '" target="_blank" rel="noopener">GitHub &#8599;</a>';
     }
 
     // Hobbies / Interests
@@ -3029,26 +2873,25 @@ const defaultEducation = ${education};`;
       }
       const projectList = projects.slice(0, 3).map(p => `
         <li style="margin-bottom: 12px; list-style-type: none; border-left: 2px solid var(--accent-color); padding-left: 10px;">
-          <strong style="color: var(--heading-color);">${p.title}</strong> <span style="font-size: 11px; background: rgba(var(--glass-rgb), 0.05); padding: 2px 6px; border-radius: 4px; color: var(--accent-color); font-weight: 600;">${p.tag || "Project"}</span><br>
-          <span style="font-size: 13px; color: var(--text-muted);">${p.description || ""}</span><br>
-          <a href="${p.link}" target="_blank" style="color: var(--accent-color); font-size: 12px; text-decoration: none; font-weight: 500;"><i class="fab fa-github"></i> Repository</a>
+          <strong style="color: var(--heading-color);">${plain(p.title)}</strong> <span style="font-size: 11px; background: rgba(var(--glass-rgb), 0.05); padding: 2px 6px; border-radius: 4px; color: var(--accent-color); font-weight: 600;">${plain(p.tag || "Project")}</span><br>
+          <span style="font-size: 13px; color: var(--text-muted);">${plain(p.description || "")}</span><br>
+          <a href="#case/${plain(p.slug)}" style="color: var(--accent-color)">Case study →</a>
           ${p.live ? `| <a href="${p.live}" target="_blank" style="color: var(--accent-color); font-size: 12px; text-decoration: none; font-weight: 500;"><i class="fas fa-external-link-alt"></i> Live Demo</a>` : ''}
         </li>
       `).join('');
       
-      return `Phaneendra has designed and engineered several state-of-the-art applications. Here are some of his top projects:<br><br>
+      return `Here are Phaneendra&rsquo;s featured projects.<br><br>
         <ul style="padding-left: 0;">${projectList}</ul>
-        You can view all of them in detail in the Recent Works section!`;
+        See the Selected Projects section for more details.`;
     }
     
     // Skills
     if (['skill', 'stack', 'language', 'python', 'javascript', 'react', 'html', 'css', 'java', 'ml', 'ai', 'deep', 'tensor', 'fastapi'].some(w => query.includes(w))) {
-      return `Phaneendra is a highly skilled full-stack developer and AI/ML enthusiast. His key technologies include:<br><br>
-        💻 Core Languages: Python, JavaScript (ES6+), HTML5, CSS3, C++, SQL<br>
-        🚀 Web Libraries: React.js, Next.js, Node.js, FastAPI, Express.js<br>
-        🧠 AI/ML Engine: TensorFlow, Keras, Scikit-Learn, Pandas, NumPy<br>
-        🛠️ Platforms: GitHub, Vercel, Supabase, Render, Git<br><br>
-        He specializes in building intelligent web apps that seamlessly fuse deep learning algorithms with sleek UI designs. Try scrolling to his Skills section to see them react interactively!`;
+      return Array.from(document.querySelectorAll('.skill-group'), group => {
+        const title = group.querySelector('h3').textContent;
+        const names = Array.from(group.querySelectorAll('[data-tooltip]'), item => item.dataset.tooltip);
+        return '<strong>' + title + '</strong><br>' + names.join(', ');
+      }).join('<br><br>');
     }
     
     // Certificates
@@ -3070,16 +2913,7 @@ const defaultEducation = ${education};`;
     
     // Education
     if (['study', 'college', 'school', 'degree', 'edu', 'university', 'btech', 'cse'].some(w => query.includes(w))) {
-      return `Phaneendra is currently pursuing his Bachelor of Technology (B.Tech) in Computer Science and Engineering (CSE) with a core focus on Artificial Intelligence & Machine Learning. <br><br>He has built a strong theoretical foundation in algorithms and neural networks, translating them directly into his full-stack coding portfolio.`;
-    }
-    
-    // Contact / Hiring
-    if (['contact', 'hire', 'email', 'phone', 'job', 'reach', 'linkedin', 'insta', 'mail'].some(w => query.includes(w))) {
-      return `You can connect with Phaneendra directly! He is always open to exciting new collaborations and full-time opportunities:<br><br>
-        📧 Email: <a href="mailto:${profile.email}" style="color: var(--accent-color); font-weight: 600; text-decoration: none;">${profile.email}</a><br>
-        💼 LinkedIn: <a href="${profile.linkedin}" target="_blank" style="color: var(--accent-color); text-decoration: none; font-weight: 500;">J.N.V. Phaneendra</a><br>
-        🐙 GitHub: <a href="${profile.github}" target="_blank" style="color: var(--accent-color); text-decoration: none; font-weight: 500;">@Phaneendra1228</a><br><br>
-        You can also type your message in the Contact Form on the homepage to send an instant message straight to his dashboard!`;
+      return 'Phaneendra is studying computer science and engineering at Narsimha Reddy Engineering College, specializing in AI and machine learning.<br><br><strong>B.Tech &middot; 2024 &ndash; 2028</strong>';
     }
     
     // Jokes / Easter Egg
@@ -3128,8 +2962,8 @@ const defaultEducation = ${education};`;
       if (query.includes(key)) {
         const targetEl = document.querySelector(selector);
         if (targetEl) {
-          setTimeout(() => {
-            targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          pendingScroll = setTimeout(() => {
+            targetEl.scrollIntoView({ behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth', block: 'center' });
           }, 850);
           break; // scroll only to the first matched section
         }
@@ -3141,6 +2975,9 @@ const defaultEducation = ${education};`;
   const handleUserMessage = (text) => {
     if (!text.trim()) return;
     
+    if (pendingReply || windowEl.inert) return;
+    clearTimeout(pendingScroll);
+    windowEl.classList.add('in-conversation');
     // Append user message
     appendMessage('user', text);
     chatInput.value = '';
@@ -3156,18 +2993,25 @@ const defaultEducation = ${education};`;
       window.speechSynthesis.cancel();
     }
     
-    setTimeout(() => {
+    pendingReply = setTimeout(() => {
+      pendingReply = null;
       removeThinking();
       const response = processQuery(text);
-      appendMessage('ai', response, true);
+      const reply = appendMessage('ai', response, true);
+      if (windowEl.inert) return;
       speakResponse(response);
       
       const queryClean = text.toLowerCase().trim().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g,"");
       performInteractiveScroll(queryClean);
       
-      chatBody.scrollTop = chatBody.scrollHeight;
-    }, 600);
+      const top = reply.offsetTop;
+      chatBody.scrollTo({ top: Math.max(0, top - 14), behavior: 'instant' });
+    }, 500);
   };
+
+  chatHistory.addEventListener('click', event => {
+    if (event.target.closest('.chat-resume')) document.querySelector('#resume-download-link').click();
+  });
 
   // Event Listeners
   sendBtn.addEventListener('click', () => {
@@ -3175,7 +3019,7 @@ const defaultEducation = ${education};`;
   });
 
   chatInput.addEventListener('keypress', (e) => {
-    if (e.key === 'Enter') {
+    if (e.key === 'Enter' && !e.isComposing) {
       handleUserMessage(chatInput.value);
     }
   });
@@ -3189,10 +3033,11 @@ const defaultEducation = ${education};`;
     let userQuery = '';
     
     if (query === 'projects') userQuery = "Show me Phaneendra's top projects!";
+    if (query === 'education') userQuery = 'What is his education?';
     if (query === 'skills') userQuery = "What is his developer tech stack?";
     if (query === 'certs') userQuery = "What certifications does he have?";
     if (query === 'resume') userQuery = "Can I download his professional resume?";
-    if (query === 'contact') userQuery = "How can I contact Phaneendra?";
+    if (query === 'contact') userQuery = 'How can I contact Phaneendra?';
     
     handleUserMessage(userQuery);
   });
@@ -3411,7 +3256,7 @@ const defaultEducation = ${education};`;
     });
     
     // Initial fetch on admin load can trigger this manually
-    const adminFloatBtn = document.querySelector('.admin-float-btn');
+    const adminFloatBtn = document.querySelector('#admin-float-btn');
     if(adminFloatBtn) {
       adminFloatBtn.addEventListener('click', () => {
         setTimeout(() => btnReloadAnalytics.click(), 500);

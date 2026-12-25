@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 140" fill="none" stroke="#5382d9" stroke-width="1.8" stroke-linejoin="round">
+<defs>
+ <g id="tower">
+  <path d="M-9 124V56l-3-4v-5h4V36h-3v-5h4v-6h-3v-4h3Q-11 13 0 7Q11 13 7 21h3v4H7v6h4v5H8v11h4v5l-3 4v68M0 7V0M-7 21H7M-7 25H7M-7 31H7M-8 36H8M-8 47H8M-9 56H9M-4 60v60M4 60v60"/>
+ </g>
+ <g id="arch"><path d="M0 0v-10q0-5 5-7 5 2 5 7V0"/></g>
+ <g id="block"><path d="M0 0v-42h34V0M6-35h22M6-28h22M6-21h22M6-14h22M6-7h22"/></g>
+</defs>
+<path d="M0 132h1200M0 106h75v-9h44v35m38 0V78l65-18v72m-54-42 44-12m-44 22 44-12m-44 22 44-12m-44 22 44-12M265 132v-17h85v17M380 132v-28h44v28m25 0v-16h53v16m31 0V95h20v37"/>
+<use href="#block" x="122" y="132"/><use href="#block" x="225" y="132"/><use href="#block" x="696" y="132"/>
+<g transform="translate(810 8)">
+ <use href="#tower" x="-54"/><use href="#tower" x="54"/>
+ <path d="M-45 124V52h90v72M-45 75h90M-45 80h90M-31 124V99Q-31 85 0 81Q31 85 31 99V124M-25 124v-19Q-25 91 0 86Q25 91 25 105v19M-45 48h90M-42 48q-6-9 8-15 14 6 8 15M26 48q-6-9 8-15 14 6 8 15"/>
+ <use href="#arch" x="-41" y="74"/><use href="#arch" x="-23" y="74"/><use href="#arch" x="-5" y="74"/><use href="#arch" x="13" y="74"/><use href="#arch" x="31" y="74"/>
+</g>
+<path d="M582 132v-12h98v12m214 0v-23h51v23m26 0V99h30v33m28 0V75l10-15h32v72m-34-52h26m-26 8h26m-26 8h26m-26 8h26m-26 8h26m-26 8h26m55 12v-27h67v27m6-18h72"/>
+<use href="#block" x="1075" y="132"/>
+<path d="M595 67q7-3 12 4 3-8 11-8m-1-20q8-3 13 4 3-8 11-8m279 21q8-3 13 4 3-8 11-8"/>
+</svg>
