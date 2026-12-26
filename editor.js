@@ -35,7 +35,7 @@ function editorField(key,spec,value=''){
      if(!preview.hidden)preview.src=input.value
      input.setCustomValidity(input.value&&!safeAsset(input.value)?'Choose a local file path or HTTPS URL.':'')
    }
-   input.oninput=show
+   input.oninput=()=>{if(!input.dataset.uploading)show()}
    show()
    const status=document.createElement('small')
    status.setAttribute('role','status')
@@ -44,15 +44,23 @@ function editorField(key,spec,value=''){
      if(!file)return
      input.setCustomValidity('Wait for the upload to finish.')
      pick.disabled=true
+     input.dataset.uploading='true'
+     const submit=pick.form?.querySelector('[type=submit]')
+     if(submit)submit.disabled=true
      status.textContent='Uploading…'
      try{
        input.value=(await uploadFileToSupabase('portfolio',file)).url
        status.textContent='Uploaded. Save to use this file.'
+       show()
        input.dispatchEvent(new Event('input',{bubbles:true}))
      }catch{
        status.textContent='Upload failed. Check storage access or enter a file URL.'
        show()
-     }finally{pick.disabled=false}
+     }finally{
+       delete input.dataset.uploading
+       pick.disabled=false
+       if(submit&&!submit.form?.querySelector('input[type=file]:disabled'))submit.disabled=false
+     }
    }
    field.append(pick,status,preview)
  }
