@@ -222,28 +222,15 @@ function recruiter(){
  $('#print-recruiter').onclick=()=>window.print()
  $('#get-cv').onclick=()=>$('#resume-download-link').click()
 }
-// Keep long jumps bounded and let wheel, touch and keyboard input take over immediately.
-let frame
-const cancelJump=()=>cancelAnimationFrame(frame)
-for(const type of ['wheel','touchstart','keydown','hashchange','pointerdown'])addEventListener(type,cancelJump,{passive:true})
 document.addEventListener('click',event=>{
  const anchor=event.target.closest('a[href^="#"]')
  if(home.hidden||!anchor?.hash||event.defaultPrevented||event.ctrlKey||event.shiftKey||event.metaKey||event.altKey)return
  const section=document.getElementById(anchor.hash.slice(1))
  if(!section||!home.contains(section)||!section.matches('section'))return
  event.preventDefault()
- cancelJump()
+
  if(location.hash!==anchor.hash)history.pushState(null,'',anchor.hash)
- const start=scrollY
- const end=section.id==='home'?0:Math.max(0,section.getBoundingClientRect().top+start-78)
- const begin=performance.now()
- const duration=matchMedia('(prefers-reduced-motion:reduce)').matches?0:Math.min(720,300+Math.abs(end-start)*.1)
- function tick(now){
-   const t=duration?Math.min(1,Math.max(0,(now-begin)/duration)):1
-   scrollTo({top:start+(end-start)*t*t*(3-2*t),behavior:'instant'})
-   if(t<1)frame=requestAnimationFrame(tick)
- }
- frame=requestAnimationFrame(tick)
+ pageJump(section.id==='home'?0:Math.max(0,section.getBoundingClientRect().top+scrollY-78))
 })
 const originalTitle=document.title
 function route(){
@@ -262,7 +249,7 @@ function route(){
    document.title=originalTitle
    if(returning){
      const target=document.getElementById(path)||$('#home')
-     scrollTo({top:target.id==='home'?0:target.getBoundingClientRect().top+scrollY-78,behavior:'instant'})
+     pageJump(target.id==='home'?0:target.getBoundingClientRect().top+scrollY-78,true)
    }
    return
  }
@@ -285,7 +272,7 @@ function route(){
  }
  document.title=panel.querySelector('h1').textContent+' · Phaneendra'
  panel.focus({preventScroll:true})
- requestAnimationFrame(()=>{if(home.hidden)scrollTo({top:0,behavior:'instant'})})
+ requestAnimationFrame(()=>{if(home.hidden)pageJump(0,true)})
 }
 const skillIcons={
  'Programming':'M7 6l-6 6 6 6m10-12 6 6-6 6M14 3l-4 18',

@@ -122,7 +122,7 @@
       observer.unobserve(entry.target);
       if (!motion.matches || entry.boundingClientRect.top < 0) continue;
       const item = entry.target;
-      item.style.setProperty('--delay', Math.min(order++, 4) * 55 + 'ms');
+      item.style.setProperty('--delay', Math.min(order++, 3) * 35 + 'ms');
       item.classList.add('arriving', 'entered');
       const finish = event => {
         if (event.target !== item || event.pseudoElement) return;
@@ -131,10 +131,10 @@
       };
       item.addEventListener('animationend', finish);
     }
-  }, {threshold:0.04});
+  }, {threshold:0,rootMargin:'0px 0px 48px 0px'});
   document.querySelectorAll('.feature .duo article, .moment, .building, .tools, .impact a, section h2.title, #about .right, .focus a, .skill-group, .check-bg, #contact .column, .footer-col, .footer-horizon').forEach(item=>observer.observe(item));
   for (const grid of document.querySelectorAll('#projectsGrid,#educationGrid,#certificatesGrid,#blogGrid')) {
-    const register = () => Array.from(grid.children).forEach(item=>observer.observe(item));
+    const register = () => Array.from(grid.children).forEach(item=>{if(!item.classList.contains('entered'))observer.observe(item)});
     register();
     new MutationObserver(register).observe(grid,{childList:true});
   }

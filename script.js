@@ -101,7 +101,7 @@ window.smoothScrollToTop = () => {
   }
   
   // Perform smooth, hardware-accelerated scroll to top of Home section
-  window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+  pageJump(0);
 };
 
 const defaultProfile = {
@@ -725,72 +725,52 @@ const nav = document.querySelector('.navbar');
 const scrollUpBtn = document.querySelector('.scroll-up-btn');
 const scrollProgress = document.getElementById('scroll-progress');
 
-let scrollTicking = false;
-
-window.addEventListener('scroll', () => {
-  if (!scrollTicking) {
-    window.requestAnimationFrame(() => {
-      const scrollY = window.scrollY;
-
-      // Sticky Navbar
-      if (nav) {
-        if (scrollY > 50) {
-          nav.classList.add('scrolled');
-        } else {
-          nav.classList.remove('scrolled');
-        }
-      }
-      
-      // Scroll Up Button
-      if (scrollUpBtn) {
-        if (scrollY > 500) {
-          scrollUpBtn.classList.add('show');
-        } else {
-          scrollUpBtn.classList.remove('show');
-        }
-      }
-
-      // Scroll Progress Bar
-      if (scrollProgress) {
-        const winScroll = document.body.scrollTop || document.documentElement.scrollTop;
-        const height = document.documentElement.scrollHeight - document.documentElement.clientHeight;
-        const scrolled = height > 0 ? (winScroll / height) * 100 : 0;
-        scrollProgress.style.width = scrolled + '%';
-      }
-      
-      scrollTicking = false;
-    });
-    
-    scrollTicking = true;
-  }
-}, { passive: true });
+// Keep wheel smoothing off nested scrollers and leave touch gestures native.
+const reducedScroll = matchMedia('(prefers-reduced-motion: reduce)');
+let smoothPage;
+function configureScroll(){
+  smoothPage?.destroy();
+  smoothPage = null;
+  if (reducedScroll.matches || !window.Lenis) return;
+  smoothPage = new Lenis({
+    autoRaf:true, lerp:0.135, syncTouch:false,
+    prevent:node=>node.matches?.('dialog,.admin-modal,.ai-chat-window,.menu.active,textarea,select,[data-lenis-prevent]'),
+    virtualScroll:()=>!document.querySelector('.admin-modal.active,dialog[open],.menu.active')
+  });
+}
+configureScroll();
+reducedScroll.addEventListener('change',configureScroll);
+function pageJump(top,instant=false){
+  if(smoothPage){
+    smoothPage.resize();
+    smoothPage.scrollTo(top,{immediate:instant,duration:Math.min(1.05,.38+Math.abs(top-scrollY)/9500),
+      easing:t=>1-Math.pow(1-t,3)});
+  }else window.scrollTo({top,behavior:instant||reducedScroll.matches?'instant':'smooth'});
+}
+let scrollRange=1;
+function paintScroll(){
+  const y=window.scrollY;
+  nav?.classList.toggle('scrolled',y>50);
+  scrollUpBtn?.classList.toggle('show',y>500);
+  if(scrollProgress)scrollProgress.style.transform='scaleX('+Math.min(1,Math.max(0,y/scrollRange))+')';
+}
+function measurePage(){
+  scrollRange=Math.max(1,document.documentElement.scrollHeight-innerHeight);
+  paintScroll();
+}
+new ResizeObserver(measurePage).observe(document.body);
+window.addEventListener('resize',measurePage);
+window.addEventListener('scroll',paintScroll,{passive:true});
 
 // Scroll Up Button Click
 if (scrollUpBtn) {
   scrollUpBtn.addEventListener('click', () => {
-    window.scrollTo({ top: 0, behavior: window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'instant' : 'smooth' });
+    pageJump(0);
   });
 }
 
 // A helper function to initialize tilt on dynamically loaded projects
 window.initTilt = function() {};
-
-// Background Parallax Mouse Effect (Optimized with requestAnimationFrame ticking lock & only runs on desktop)
-let mouseTicking = false;
-if (window.innerWidth >= 768) {
-  document.addEventListener('mousemove', (e) => {
-    if (!mouseTicking) {
-      window.requestAnimationFrame(() => {
-        const x = (e.clientX / window.innerWidth - 0.5) * 2;
-        const y = (e.clientY / window.innerHeight - 0.5) * 2;
-        document.body.style.setProperty('--mouse-x', x);
-        document.body.style.setProperty('--mouse-y', y);
-        mouseTicking = false;
-      });
-      mouseTicking = true;
-    }
-  }, { passive: true });
-}
 
 // Helper to crop white margins from the generated certificate thumbnail canvas
 function cropCanvas(canvas) {
