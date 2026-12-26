@@ -55,8 +55,9 @@
   function markSection(link) {
     if (!link || !menu.offsetWidth) return;
     const rect = link.getBoundingClientRect();
-    menu.style.setProperty('--active-left', (rect.left - menu.getBoundingClientRect().left) + 'px');
-    menu.style.setProperty('--active-width', rect.width + 'px');
+    const scale = menu.getBoundingClientRect().width / menu.offsetWidth || 1;
+    menu.style.setProperty('--active-left', (rect.left - menu.getBoundingClientRect().left) / scale + 'px');
+    menu.style.setProperty('--active-width', rect.width / scale + 'px');
   }
   let offsets = [];
   const updateOffsets = () => {
