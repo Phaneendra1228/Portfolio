@@ -463,12 +463,6 @@ document.querySelectorAll('.navbar .menu a').forEach(a => {
 const themeSwitch = document.getElementById('theme-switch');
 const themeIcon = themeSwitch ? themeSwitch.querySelector('svg') : null;
 
-// Check for saved user preference, if any, on load of the website
-if (localStorage.getItem('theme') !== 'dark') {
-  document.body.classList.add('light-mode');
-
-}
-
 if (themeSwitch && themeIcon) {
   const updateThemeLabel = () => {
     const target = document.body.classList.contains('light-mode') ? 'dark' : 'light';
@@ -476,10 +470,9 @@ if (themeSwitch && themeIcon) {
   };
   updateThemeLabel();
   function changeTheme() {
-    const light = document.body.classList.toggle('light-mode');
+    document.body.classList.toggle('light-mode');
     const profile = JSON.parse(localStorage.getItem('custom_profile')) || {};
     applyTheme(profile.theme || 'default');
-    localStorage.setItem('theme', light ? 'light' : 'dark');
     updateThemeLabel();
   }
   themeSwitch.addEventListener('click', () => {
@@ -892,7 +885,7 @@ const learningCertificates = [
   'Building with the Claude API', 'Claude 101', 'Claude Code 101',
   'Claude Code in Action', 'Claude Platform 101', 'Introduction to Claude Cowork'
 ].map(title => ({
-  title, org:'Anthropic', category:'Learning', badge:'green', date:'', description:'',
+  title, org:'Anthropic', category:'Learning', badge:'completion', date:'', description:'',
   pdf:'certificates/anthropic/'+title.toLowerCase().replace(/[^a-z0-9]+/g,'-')+'.pdf'
 }));
 
@@ -908,7 +901,9 @@ function portfolioCertificates() {
   if (list.length && !list.some(c => c.includesAnthropic)) {
     list.push(...learningCertificates.filter(course => !list.some(c => c.pdf === course.pdf || c.title === course.title)));
   }
-  return list.map(c=>({...c,includesAnthropic:true}));
+  return list.map(c=>({...c,includesAnthropic:true,
+    badge:!c.badgeExplicit && c.category==='Learning' && c.badge==='green' ? 'completion' : c.badge
+  }));
 }
 function featuredCertificates(certs) {
   const slots = [1,2,3].map(position => certs.findIndex(c=>c.homePosition===position));
@@ -940,16 +935,13 @@ function loadCertificates() {
   ]);
   grid.innerHTML = certs.map(c => {
     const filename = (c.pdf || '').split(/[?#]/)[0].split('/').pop().replaceAll('%20', ' ');
-    const preview = learningCertificates.some(course=>course.pdf===c.pdf) ? c.pdf.slice(0,-4)+'.jpg' : previews.get(filename);
+    const preview = c.thumbnail || (learningCertificates.some(course=>course.pdf===c.pdf) ? c.pdf.slice(0,-4)+'.jpg' : previews.get(c.pdf));
     const portraitPage = filename === 'Hackathon Certificate.pdf' || filename === 'Codesprint_2k26 Nallore.pdf';
     return `
       <a href="${c.pdf}" target="_blank" rel="noopener noreferrer" class="cert-card">
-        <div class="cert-preview">
-          <img class="cert-img" src="" alt="${c.title} Certificate" data-pdf="${c.pdf}">
-        </div>
         <div class="cert-body">
           <div class="award-art" aria-hidden="true">
-            ${preview ? `<div class="paper"><img class="${portraitPage ? 'letterbox' : ''}" loading="lazy" src="${preview}" alt=""></div>` : ''}
+            ${preview ? `<div class="paper"><img class="${portraitPage ? 'letterbox' : ''}" loading="lazy" src="${plain(preview)}" alt=""></div>` : '<div class="paper pending-paper" hidden><img alt=""></div>'}
             <svg viewBox="0 0 100 100" fill="none">
               <path d="M30 56 17 93l18-6 10 10 9-36M70 56l13 37-18-6-10 10-9-36" fill="currentColor"/>
               <circle cx="50" cy="41" r="36" fill="currentColor" stroke="white" stroke-width="3"/>
@@ -959,7 +951,7 @@ function loadCertificates() {
           </div>
           <div class="cert-title-row">
             <h3>${c.title}</h3>
-            <span class="cert-badge cert-badge--${c.badge}">${c.category === 'Learning' ? 'Certificate of Completion' : c.badge === 'yellow' ? 'Certificate of Merit' : 'Certificate of Participation'}</span>
+            <span class="cert-badge cert-badge--${c.badge}">${c.badge === 'recognition' ? 'Certificate of Recognition' : c.badge === 'completion' ? 'Certificate of Completion' : c.badge === 'yellow' ? 'Certificate of Merit' : 'Certificate of Participation'}</span>
           </div>
           <p class="cert-org"><i class="fas fa-university"></i> ${c.org}</p>
           <p class="cert-date" ${c.date ? "" : "hidden"}><i class="far fa-calendar-alt"></i> ${c.date}</p>
@@ -989,72 +981,64 @@ function loadCertificates() {
     });
   });
 
-  if (grid.querySelector('.cert-preview')?.offsetHeight && typeof pdfjsLib !== 'undefined') {
-    pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/2.16.105/pdf.worker.min.js';
-    
-    // Asynchronously render a single PDF page to an image
-    const renderPdfThumbnail = async (img) => {
-      const pdfUrl = img.dataset.pdf;
-      if (!pdfUrl) return;
+  observeCertificatePreviews(grid);
+}
 
-      // Append a highly-responsive CSS loading spinner to preview zone
-      const parent = img.parentElement;
-      const loader = document.createElement('div');
-      loader.className = 'cert-loader';
-      loader.innerHTML = '<i class="fas fa-circle-notch fa-spin" style="font-size:24px;color:var(--accent-color);"></i>';
-      loader.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;display:flex;align-items:center;justify-content:center;background:rgba(17,24,39,0.4);backdrop-filter:blur(4px);z-index:2;border-radius:12px;';
-      if (parent) {
-        parent.style.position = 'relative';
-        parent.appendChild(loader);
-      }
-
-      try {
-        const loadingTask = pdfjsLib.getDocument(pdfUrl);
-        const pdf = await loadingTask.promise;
-        const page = await pdf.getPage(1);
-        const viewport = page.getViewport({ scale: 1 });
-        const scale = 600 / viewport.width;
-        const scaledViewport = page.getViewport({ scale });
-        
-        const canvas = document.createElement('canvas');
-        canvas.width = scaledViewport.width;
-        canvas.height = scaledViewport.height;
-        const ctx = canvas.getContext('2d');
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
-        
-        await page.render({ canvasContext: ctx, viewport: scaledViewport }).promise;
-        const croppedCanvas = cropCanvas(canvas);
-        img.src = croppedCanvas.toDataURL('image/png');
-      } catch (err) {
-        console.warn('PDF render failed for:', pdfUrl, err);
-        img.style.display = 'none';
-        const icon = document.createElement('div');
-        icon.innerHTML = '<i class="fas fa-file-pdf" style="font-size:48px;color:var(--accent-color);"></i><span style="font-size:14px;color:var(--text-muted);">Click to view</span>';
-        icon.style.cssText = 'display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;gap:10px;';
-        img.parentElement.insertBefore(icon, img);
-      } finally {
-        if (loader && loader.parentElement) {
-          loader.parentElement.removeChild(loader);
-        }
-      }
-    };
-
-    // Intersection Observer to lazy load and pre-render PDF thumbnails 150px before entering viewport
-    const certObserver = new IntersectionObserver((entries, observer) => {
-      entries.forEach(entry => {
-        if (entry.isIntersecting) {
-          const img = entry.target;
-          observer.unobserve(img); // Unobserve immediately to prevent duplicate renders
-          renderPdfThumbnail(img);
-        }
-      });
-    }, { rootMargin: '150px' });
-
-    document.querySelectorAll('.cert-img').forEach(img => {
-      certObserver.observe(img);
-    });
-  }
+let pdfReady;
+function loadPdfScripts(){
+  const load = src => new Promise((resolve,reject)=>{
+    const script=document.createElement('script');
+    script.src=src;
+    script.onload=resolve;
+    script.onerror=()=>reject(new Error('PDF preview library could not load.'));
+    document.head.append(script);
+  });
+  if(!pdfReady)pdfReady=(async()=>{
+    if(!window.pdfjsLib)await load('vendor/pdfjs/pdf.js');
+    pdfjsLib.GlobalWorkerOptions.workerSrc='vendor/pdfjs/pdf.worker.js';
+    if(location.protocol==='file:'&&!window.pdfjsWorker)await load('vendor/pdfjs/pdf.worker.js');
+  })().catch(error=>{pdfReady=null;throw error});
+  return pdfReady;
+}
+async function certificatePreview(source){
+  await loadPdfScripts();
+  const options=typeof source==='string' && !source.startsWith('data:') ?
+    {url:source} : {data:await (typeof source==='string'?await fetch(source):source).arrayBuffer()};
+  const task=pdfjsLib.getDocument({...options,isEvalSupported:false});
+  try{
+    const page=await (await task.promise).getPage(1);
+    const size=page.getViewport({scale:1});
+    const viewport=page.getViewport({scale:720/Math.max(size.width,size.height)});
+    const canvas=document.createElement('canvas');
+    canvas.width=Math.ceil(viewport.width);
+    canvas.height=Math.ceil(viewport.height);
+    await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
+    return canvas.toDataURL('image/jpeg',.86);
+  }finally{await task.destroy()}
+}
+let previewObserver;
+function observeCertificatePreviews(grid){
+  grid.querySelectorAll('.paper img').forEach(img=>{
+    img.addEventListener('load',()=>img.classList.toggle('letterbox',img.naturalHeight>img.naturalWidth),{once:true});
+  });
+  previewObserver?.disconnect();
+  previewObserver=new IntersectionObserver(entries=>{
+    for(const entry of entries){
+      if(!entry.isIntersecting)continue;
+      const card=entry.target;
+      previewObserver.unobserve(card);
+      const paper=card.querySelector('.pending-paper');
+      const img=paper.querySelector('img');
+      certificatePreview(card.href).then(src=>{
+        img.onload=()=>{
+          img.classList.toggle('letterbox',img.naturalHeight>img.naturalWidth);
+          paper.hidden=false;
+        };
+        img.src=src;
+      }).catch(()=>console.warn('Certificate preview unavailable. The PDF link remains available.'));
+    }
+  },{rootMargin:'200px'});
+  grid.querySelectorAll('.pending-paper').forEach(el=>previewObserver.observe(el.closest('.cert-card')));
 }
 
 // Load Blogs from localStorage
@@ -1797,6 +1781,10 @@ document.addEventListener('DOMContentLoaded', () => {
         projFormModal.classList.remove('active');
         renderDashboardLists();
         loadProjects();
+        if(projectForm.dataset.fromBuilding){
+          delete projectForm.dataset.fromBuilding;
+          projectForm.dispatchEvent(new CustomEvent('study-saved',{detail:newProj}));
+        }
         await syncProjectsToGlobalDB(projects);
       } catch(error){alert(error.message)}
       btn.innerHTML = originalText;
@@ -1831,6 +1819,7 @@ document.addEventListener('DOMContentLoaded', () => {
         selectedCertFile = file;
         const reader = new FileReader();
         reader.onload = function(evt) {
+          if(selectedCertFile!==file)return;
           selectedCertBase64 = evt.target.result;
           if (certUploadText) certUploadText.textContent = file.name;
           if (certUploadInfo) certUploadInfo.textContent = `Size: ${(file.size / 1024).toFixed(1)} KB (Ready to save)`;
@@ -1911,9 +1900,12 @@ document.addEventListener('DOMContentLoaded', () => {
       btn.disabled = true;
 
       try {
+        const file = selectedCertFile;
+        const thumbnail = file ? await certificatePreview(file) : undefined;
+        if(file!==selectedCertFile)throw new Error('The selected file changed. Save again.');
         let certPdfUrl = selectedCertBase64;
-        if (selectedCertFile && getSupabaseClient()) {
-          const uploaded = await uploadFileToSupabase('certificates', selectedCertFile);
+        if (file && getSupabaseClient()) {
+          const uploaded = await uploadFileToSupabase('certificates', file);
           certPdfUrl = uploaded.url;
         }
 
@@ -1921,7 +1913,8 @@ document.addEventListener('DOMContentLoaded', () => {
         const certs = portfolioCertificates();
         
         const newCert = {
-          includesAnthropic: true,
+          includesAnthropic: true, badgeExplicit:true,
+          thumbnail:file ? thumbnail : certs[idx]?.thumbnail,
           title: document.getElementById('form-cert-title').value,
           org: document.getElementById('form-cert-org').value,
           badge: document.getElementById('form-cert-badge-type').value,
@@ -1941,7 +1934,7 @@ document.addEventListener('DOMContentLoaded', () => {
         try {
           localStorage.setItem('custom_certificates', JSON.stringify(certs));
         } catch (storageErr) {
-          console.warn("localStorage quota warning for certificates:", storageErr);
+          throw new Error('Browser storage is full. Free up space and try again.');
         }
         certFormModal.classList.remove('active');
         renderDashboardLists();
@@ -2239,6 +2232,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Add Project Trigger
   if (btnAddProject) {
     btnAddProject.addEventListener('click', () => {
+      delete projectForm.dataset.fromBuilding;
       document.getElementById('project-form-title').textContent = "Add Project";
       document.getElementById('project-edit-index').value = "";
       document.getElementById('form-proj-title').value = "";
@@ -2316,6 +2310,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Edit handlers
   window.editProject = function(idx) {
+    delete projectForm.dataset.fromBuilding;
     const projects = projectRecords();
     const p = projects[idx];
     if (p) {

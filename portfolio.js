@@ -287,34 +287,69 @@ function route(){
  panel.focus({preventScroll:true})
  requestAnimationFrame(()=>{if(home.hidden)scrollTo({top:0,behavior:'instant'})})
 }
+const skillIcons={
+ 'Programming':'M7 6l-6 6 6 6m10-12 6 6-6 6M14 3l-4 18',
+ 'Frontend':'M2 4h20v16H2zM2 9h20M9 9v11M5 6.5h1',
+ 'Backend':'M3 3h18v7H3zM3 14h18v7H3zM6 6h2m-2 11h2',
+ 'Machine learning':'M5 5l14 7-14 7V5Zm14 0L5 12l14 7V5ZM5 2v3m14 14v3',
+ 'Computer vision':'M2 12Q12-4 22 12Q12 28 2 12ZM16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+ 'Generative AI':'M10 3Q10 12 2 12Q10 12 10 21Q10 12 18 12Q10 12 10 3ZM19 2v6m-3-3h6',
+ 'Explainable AI':'M17 10a7 7 0 1 1-14 0 7 7 0 1 1 14 0Zm-2 5 7 7M7 11v2m3-5v5m3-7v7',
+ 'Databases':'M3 6a9 4 0 1 1 18 0 9 4 0 1 1-18 0v12a9 4 0 0 0 18 0V6M3 12a9 4 0 0 0 18 0',
+ 'Automation':'M4 8a9 9 0 0 1 16 0l1 2m0-6v6h-6M20 16a9 9 0 0 1-16 0l-1-2m0 6v-6h6',
+ 'Cloud and deployment':'M7 18H6a5 5 0 0 1 0-10 7 7 0 0 1 13 2 4 4 0 0 1-1 8h-1M12 21V11m-4 4 4-4 4 4',
+ 'Mobile development':'M7 2h10q2 0 2 2v16q0 2-2 2H7q-2 0-2-2V4q0-2 2-2ZM10 18h4',
+ 'Hardware':'M5 5h14v14H5zM9 9h6v6H9zM9 2v3m6-3v3M9 19v3m6-3v3M2 9h3m-3 6h3m14-6h3m-3 6h3'
+}
 const skillTemplates=Array.from(document.querySelectorAll('.skill-group'),e=>e.cloneNode(true))
-const icons=new Map([...document.querySelectorAll('.skills-bg')].map(el=>[el.dataset.tooltip,el.cloneNode(true)]))
+function logoForSkill(name){
+ const key=Object.hasOwn(skillLogos,name)?skillLogos[name]:null
+ if(!key)return null
+ const image=document.createElement('img')
+ image.className='skills1'
+ image.alt=''
+ image.src='vendor/skills/'+key+'.svg'
+ image.onerror=()=>{image.parentElement?.classList.add('text-only');image.remove()}
+ return image
+}
 function renderSkills(data){
  $('#skills .intro').textContent=data.intro
  $('.skills-content').replaceChildren(...data.items.map((group,i)=>{
    const el=skillTemplates[i%skillTemplates.length].cloneNode(true)
    const title=el.querySelector('h3')
    const svg=title.querySelector('svg')
+   if(svg && Object.hasOwn(skillIcons,group.title)){
+     svg.setAttribute('viewBox','0 0 24 24')
+     svg.setAttribute('stroke-width','1.5')
+     svg.innerHTML='<path d="'+skillIcons[group.title]+'"/>'
+   }
    title.replaceChildren(...(svg?[svg]:[]),group.title)
    el.replaceChildren(title)
    splitList(group.skills).forEach(name=>{
      const match=catalog.some(p=>p.stack.includes(name))
      const badge=document.createElement(match?'a':'div')
-     const icon=icons.get(name)
+     const icon=logoForSkill(name)
      badge.className='skills-bg'
      badge.dataset.tooltip=name
-     badge.dataset.mark=icon?.dataset.mark||name.slice(0,2)
-     if(icon){
-       badge.innerHTML=icon.innerHTML
-       const img=badge.querySelector('img')
-       if(img)img.onerror=()=>{img.hidden=true;badge.classList.add('text-only')}
-     }else{badge.classList.add('text-only');badge.setAttribute('aria-label',name)}
+     badge.dataset.mark=name.slice(0,2)
+     if(icon)badge.append(icon)
+     else badge.classList.add('text-only')
      if(match){badge.href=skillLink(name);badge.setAttribute('aria-label',name+' projects')}
      el.append(badge)
    })
    return el
  }))
- $('.tools').innerHTML='<b>'+escape(data.label)+'</b>'+splitList(data.tools).map(t=>`<a href="${skillLink(t)}">${escape(t)} ↗</a>`).join('')
+ const heading=document.createElement('b')
+ heading.textContent=data.label
+ $('.tools').replaceChildren(heading,...splitList(data.tools).map(name=>{
+   const match=catalog.some(p=>p.stack.includes(name))
+   const entry=document.createElement(match?'a':'span')
+   if(match)entry.href=skillLink(name)
+   const icon=logoForSkill(name)
+   if(icon)entry.append(icon)
+   entry.append(name+(match?' ↗':''))
+   return entry
+ }))
 }
 function buildingLink(){
  const p=catalog.find(p=>p.slug===settings.building.project)

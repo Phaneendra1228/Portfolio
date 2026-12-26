@@ -1121,9 +1121,7 @@ body.light-mode .blog-date {
 .project-link:active,
 .social_icon li a:hover,
 .social_icon li a:active,
-.check-bg:hover p,
 .check-bg:hover i,
-.check-bg:active p,
 .check-bg:active i {
   color: #ffffff !important;
 }

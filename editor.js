@@ -83,6 +83,60 @@ function projectSyncStatus(message){
  output.textContent=message
  document.querySelector('#retry-projects').hidden=!localStorage.getItem('projects_pending')||message==='Saving…'
 }
+function buildingEditor(main,dirty,out){
+ const projectForm=document.getElementById('project-form')
+ const field=key=>main.querySelector('[data-field="'+key+'"]')
+ const actions=document.createElement('div')
+ actions.className='study-actions'
+ actions.innerHTML='<button type="button" class="admin-btn-sm">Edit case study</button><button type="button" class="add-row">+ New project & case study</button><small>Project edits also appear in the project library. Save changes here to update the homepage feature.</small>'
+ const [edit,create]=actions.querySelectorAll('button')
+ function refresh(){
+   const select=field('project')
+   const value=select.value
+   select.replaceChildren(new Option('No link',''))
+   for(const p of projectRecords())select.add(new Option(p.title,p.slug))
+   select.value=value
+   edit.disabled=!select.value
+ }
+ function selectProject(p){
+   field('project').value=p.slug
+   field('title').value=p.title
+   field('description').value=p.description
+   field('link').value='Read the '+p.title+' case study →'
+   edit.disabled=false
+   dirty()
+ }
+ function open(index){
+   if(index===-1){
+     document.getElementById('btn-add-project').click()
+     projectForm.querySelector('[data-field=status]').value='In development'
+   }else window.editProject(index)
+   projectForm.dataset.fromBuilding='yes'
+   projectForm.closest('.admin-modal-body').scrollTop=0
+ }
+ edit.onclick=()=>{
+   const index=projectRecords().findIndex(p=>p.slug===field('project').value)
+   if(index>=0)open(index)
+ }
+ create.onclick=()=>open(-1)
+ projectForm.addEventListener('study-saved',event=>{
+   const p=event.detail
+   refresh()
+   selectProject(p)
+   out.textContent='Project saved locally. Save changes to feature it.'
+ })
+ return ()=>{
+   const select=field('project')
+   main.prepend(select.closest('.edit-field'),actions)
+   select.onchange=()=>{
+     const p=projectRecords().find(p=>p.slug===select.value)
+     if(p)selectProject(p)
+     else edit.disabled=true
+   }
+   select.onfocus=refresh
+   edit.disabled=!select.value
+ }
+}
 function setupEditor(awards,tools,apply){
  const $=s=>document.querySelector(s)
  const all=s=>Array.from(document.querySelectorAll(s))
@@ -107,9 +161,42 @@ function setupEditor(awards,tools,apply){
  add('awards','Achievements','M7 3h10v6a5 5 0 0 1-10 0zM7 5H3q0 7 5 7m9-7h4q0 7-5 7M12 14v6m-5 1h10',
  {winnerCount:'Hackathon winner count|number',intro:'Introduction|wide'},{winnerCount:text('#winner-count'),intro:text('#achievements .intro'),items:awards.map(([year,title,org,file,result])=>({year,title,org,result:result||'Hackathon participation',pdf:file+'.pdf',image:file+'.jpg',photos:!!result}))},
  ['achievement',{title:'Event|required',year:'Year|required',org:'Organizer',result:'Result',pdf:'Certificate PDF|pdf',image:'Certificate preview|image',photos:'Link to event gallery|toggle'}])
+ const skillDefaults={
+   version:2,
+   intro:'Select a linked skill to explore projects that use it.',
+   label:'Developer tools',tools:'Git, GitHub, VS Code, Antigravity, Cursor, Hugging Face, Vite',
+   items:Object.entries({
+     Programming:'Python, Java, C, C++, JavaScript, TypeScript',
+     Frontend:'React, Next.js, Tailwind CSS, shadcn/ui, Framer Motion, HTML5, CSS3',
+     Backend:'FastAPI, Flask, Node.js, Spring Boot',
+     'Machine learning':'Scikit-learn, TensorFlow, PyTorch, PCA, SVM, GNN simulations',
+     'Computer vision':'OpenCV, YOLOv8, DenseNet121',
+     'Generative AI':'LangChain, Retrieval-augmented generation, AI Agents, LLM Integration',
+     'Explainable AI':'SHAP, Grad-CAM, Counterfactuals',
+     Databases:'PostgreSQL, Neon, SQLite, ChromaDB, MySQL, SQL',
+     Automation:'n8n, API Integrations',
+     'Cloud and deployment':'Vercel, Render',
+     'Mobile development':'Flutter, Dart',
+     Hardware:'Arduino, Sensors, Robotics'
+   }).map(([title,skills])=>({title,skills}))
+ }
+ function upgradeSkills(saved){
+   const data=structuredClone(skillDefaults)
+   if(saved.intro && saved.intro!==text('#skills .intro'))data.intro=saved.intro
+   const known=new Set([...splitList(data.tools),...data.items.flatMap(g=>splitList(g.skills))])
+   for(const group of [...(saved.items||[]),{title:saved.label,skills:saved.tools}]){
+     const extra=splitList(group.skills).filter(name=>!known.has(name))
+     if(!extra.length)continue
+     extra.forEach(name=>known.add(name))
+     const existing=data.items.find(g=>g.title===group.title)
+     if(existing)existing.skills+=', '+extra.join(', ')
+     else data.items.push({title:group.title,skills:extra.join(', ')})
+   }
+   return data
+ }
  add('skills','Technical Skills','M8 6l-6 6 6 6m8-12 6 6-6 6M14 3l-4 18',
  {intro:'Introduction|wide',label:'Tools heading',tools:'Tools, separated by commas|wide'},
- {intro:text('#skills .intro'),label:text('.tools b'),tools:tools.join(', '),items:all('.skill-group').map(el=>({title:el.querySelector('h3').textContent.trim(),skills:Array.from(el.querySelectorAll('[data-tooltip]'),e=>e.dataset.tooltip).join(', ')}))},
+ skillDefaults,
  ['skill group',{title:'Group name|required',skills:'Skills, separated by commas|area'}])
  add('feed','GitHub Activity','M5 5a2 2 0 1 0 4 0 2 2 0 1 0-4 0M7 7v10m0 0a2 2 0 1 0 0 4 2 2 0 1 0 0-4m0-3q11 0 11-7m-2-2a2 2 0 1 0 4 0 2 2 0 1 0-4 0',
  {username:'GitHub username|required',limit:'Rows per list (1–12)|number',exclude:'Hidden repositories, separated by commas|wide',unique:'One event per repository|toggle',show:'Show activity on portfolio|toggle',intro:'Introduction|wide'},
@@ -145,7 +232,12 @@ function setupEditor(awards,tools,apply){
  const key='portfolio_sections'
  const state=JSON.parse(localStorage.getItem(key)||'{}')
  const forms={}
- const model=()=>Object.fromEntries(Object.entries(sections).map(([id,s])=>[id,{...s.data,...state[id]}]))
+ const model=()=>Object.fromEntries(Object.entries(sections).map(([id,s])=>{
+   if(id==='skills'&&state.skills&&!state.skills.version)return [id,upgradeSkills(state.skills)]
+   const data={...s.data,...state[id]}
+   if(id==='intro' && data.summary==='I build web and desktop apps for online learning, interview practice and deepfake detection.')data.summary=s.data.summary
+   return [id,data]
+ }))
  const pending=JSON.parse(localStorage.getItem(key+'_pending')||'{}')
  const saveLocal=()=>{
    localStorage.setItem(key,JSON.stringify(state))
@@ -170,6 +262,7 @@ function setupEditor(awards,tools,apply){
    const main=form.querySelector('.main-fields')
    const dirty=()=>{form.dataset.dirty='yes';out.textContent='Unsaved changes'}
    form.addEventListener('input',dirty)
+   const connectStudy=id==='building'?buildingEditor(main,dirty,out):null
    const appendRow=(row,open=false)=>{
      const [name,schema]=section.collection
      const card=document.createElement('details')
@@ -198,6 +291,7 @@ function setupEditor(awards,tools,apply){
      main.replaceChildren()
      list.replaceChildren()
      fieldsInto(main,section.fields,data)
+     connectStudy?.()
      if(id==='feed'){
        main.querySelector('[data-field=limit]').max=12
        main.querySelector('[data-field=username]').pattern='[A-Za-z0-9\\-]+'
@@ -213,6 +307,7 @@ function setupEditor(awards,tools,apply){
    form.onsubmit=async event=>{
      event.preventDefault()
      const data=readFields(main)
+     if(id==='skills')data.version=2
      if(id==='feed')data.limit=Number(data.limit)
      if(section.collection)data.items=Array.from(list.children,readFields)
      if(id==='building'&&data.project&&!projectRecords().some(p=>p.slug===data.project))data.project=''
