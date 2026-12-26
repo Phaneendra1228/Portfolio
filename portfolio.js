@@ -244,7 +244,7 @@ document.addEventListener('click',event=>{
  event.preventDefault()
 
  if(location.hash!==anchor.hash)history.pushState(null,'',anchor.hash)
- pageJump(section.id==='home'?0:Math.max(0,section.getBoundingClientRect().top+scrollY - (document.querySelector('nav.navbar')?.getBoundingClientRect().height || 70) - 12))
+ pageJump(section.id==='home'?0:Math.max(0,section.getBoundingClientRect().top+scrollY-78))
 })
 const originalTitle=document.title
 function route(refresh=false){
@@ -267,7 +267,7 @@ function route(refresh=false){
    document.title=originalTitle
    if(returning){
      const target=document.getElementById(path)||$('#home')
-     pageJump(target.id==='home'?0:target.getBoundingClientRect().top+scrollY - (document.querySelector('nav.navbar')?.getBoundingClientRect().height || 70) - 12,true)
+     pageJump(target.id==='home'?0:target.getBoundingClientRect().top+scrollY-78,true)
    }
    return
  }
