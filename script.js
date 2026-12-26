@@ -401,7 +401,7 @@ async function loadResume() {
   // Set offline cache instantly
   const cachedData = localStorage.getItem('custom_resume_data');
   if (cachedData) {
-    link.href = cachedData;
+    link.href = documentLink(cachedData);
     link.textContent = "Download Résumé";
   } else {
     link.href = defaultResumeUrl;
@@ -420,7 +420,7 @@ async function loadResume() {
         } else {
           localStorage.removeItem('custom_resume_path');
         }
-        link.href = resumeHref;
+        link.href = documentLink(resumeHref);
         link.textContent = "Download Résumé";
       } else {
         // Deleted globally or empty payload
@@ -545,7 +545,7 @@ function loadProfile() {
   // 5. About Details
   const aboutTextTitle = document.querySelector('.about-content .right .text');
   if (aboutTextTitle) {
-    aboutTextTitle.innerHTML = `I'm ${profile.name} and I'm <span>${profile.subtitle}.</span>`;
+    aboutTextTitle.innerHTML = `I'm ${plain(profile.name)} and I'm <span>${plain(profile.subtitle)}.</span>`;
   }
   
   const aboutBio = document.querySelector('.about-content .right p');
@@ -571,7 +571,7 @@ function loadProfile() {
   const footerCopyright = document.querySelector('.footer-bottom span');
   if (footerCopyright) {
     const year = new Date().getFullYear();
-    footerCopyright.innerHTML = `&copy; ${year} ${profile.name}. All rights reserved.`;
+    footerCopyright.innerHTML = `&copy; ${year} ${plain(profile.name)}. All rights reserved.`;
   }
   
   // 9. Social links
@@ -583,11 +583,11 @@ function loadProfile() {
       if (icon.classList.contains('fa-envelope')) {
         a.href = `mailto:${profile.email}`;
       } else if (icon.classList.contains('fa-linkedin-in') || icon.classList.contains('fa-linkedin')) {
-        a.href = profile.linkedin;
+        a.href = websiteLink(profile.linkedin);
       } else if (icon.classList.contains('fa-github')) {
-        a.href = profile.github;
+        a.href = websiteLink(profile.github);
       } else if (icon.classList.contains('fa-instagram')) {
-        a.href = profile.instagram;
+        a.href = websiteLink(profile.instagram);
       }
     }
   });
@@ -621,6 +621,21 @@ function projectRecords(){
 }
 function safeAsset(url){
   return /^(https?:\/\/|data:image\/(png|jpeg|webp|gif);base64,|[\w. -]+(?:\/|$|\?))/i.test(url||'') ? url : '';
+}
+function websiteLink(value){
+  try {
+    const url=new URL(value);
+    if (['https:','http:'].includes(url.protocol)) return url.href;
+  } catch {}
+  return '#';
+}
+function documentLink(value){
+  if (/^data:application\/pdf;base64,/i.test(value)) return value;
+  try {
+    const url=new URL(value,'https://portfolio.invalid/');
+    if (value && ['https:','http:'].includes(url.protocol)) return value;
+  } catch {}
+  return '#';
 }
 function plain(value){
   return String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;');
@@ -931,7 +946,7 @@ function loadCertificates() {
     const preview = c.thumbnail || (learningCertificates.some(course=>course.pdf===c.pdf) ? c.pdf.slice(0,-4)+'.jpg' : previews.get(c.pdf));
     const portraitPage = filename === 'Hackathon Certificate.pdf' || filename === 'Codesprint_2k26 Nallore.pdf';
     return `
-      <a href="${c.pdf}" target="_blank" rel="noopener noreferrer" class="cert-card">
+      <a href="${plain(documentLink(c.pdf))}" target="_blank" rel="noopener noreferrer" class="cert-card">
         <div class="cert-body">
           <div class="award-art" aria-hidden="true">
             ${preview ? `<div class="paper"><img class="${portraitPage ? 'letterbox' : ''}" loading="lazy" src="${plain(preview)}" alt=""></div>` : '<div class="paper pending-paper" hidden><img alt=""></div>'}
@@ -943,12 +958,12 @@ function loadCertificates() {
             </svg>
           </div>
           <div class="cert-title-row">
-            <h3>${c.title}</h3>
-            <span class="cert-badge cert-badge--${c.badge}">${c.badge === 'recognition' ? 'Certificate of Recognition' : c.badge === 'completion' ? 'Certificate of Completion' : c.badge === 'yellow' ? 'Certificate of Merit' : 'Certificate of Participation'}</span>
+            <h3>${plain(c.title)}</h3>
+            <span class="cert-badge cert-badge--${plain(c.badge)}">${c.badge === 'recognition' ? 'Certificate of Recognition' : c.badge === 'completion' ? 'Certificate of Completion' : c.badge === 'yellow' ? 'Certificate of Merit' : 'Certificate of Participation'}</span>
           </div>
-          <p class="cert-org"><i class="fas fa-university"></i> ${c.org}</p>
-          <p class="cert-date" ${c.date ? "" : "hidden"}><i class="far fa-calendar-alt"></i> ${c.date}</p>
-          <p class="cert-desc" ${c.description ? "" : "hidden"}>${c.description}</p>
+          <p class="cert-org"><i class="fas fa-university"></i> ${plain(c.org)}</p>
+          <p class="cert-date" ${c.date ? "" : "hidden"}><i class="far fa-calendar-alt"></i> ${plain(c.date)}</p>
+          <p class="cert-desc" ${c.description ? "" : "hidden"}>${plain(c.description)}</p>
         </div>
       </a>
     `;
@@ -1056,15 +1071,15 @@ function loadBlogs() {
     return `
       <div class="blog-container">
         <button type="button" class="blog-image" aria-haspopup="dialog">
-          <img src="${b.image}" alt="" loading="lazy" onerror="this.onerror=null;this.src='profile.jpg'">
+          <img src="${plain(b.image)}" alt="" loading="lazy" onerror="this.onerror=null;this.src='profile.jpg'">
           <span>View full image &#8599;</span>
         </button>
         <div class="blog-content">
-          <span class="blog-date">${b.date}</span>
+          <span class="blog-date">${plain(b.date)}</span>
           ${/codestorm/i.test(b.title) && /2nd prize/i.test(b.title) ? '<span class="prize">2nd prize &middot; CodeStorm 2K25</span>' : ''}
-          <h3 class="blog-post-title">${b.title}</h3>
+          <h3 class="blog-post-title">${plain(b.title)}</h3>
           <hr class="blog-divider">
-          <p class="blog-text">${b.text}</p>
+          <p class="blog-text">${plain(b.text)}</p>
         </div>
       </div>
     `;
@@ -1117,9 +1132,9 @@ function loadEducation() {
     return `
       <div class="box">
         <i class="fas fa-graduation-cap"></i>
-        <span>${e.duration}</span>
-        <h3>${e.degree}</h3>
-        <p><strong>${e.institution}</strong>${e.description && !e.description.toLowerCase().includes(e.institution.toLowerCase()) ? ' &middot; ' + e.description : ''}</p>
+        <span>${plain(e.duration)}</span>
+        <h3>${plain(e.degree)}</h3>
+        <p><strong>${plain(e.institution)}</strong>${e.description && !e.description.toLowerCase().includes(e.institution.toLowerCase()) ? ' &middot; ' + plain(e.description) : ''}</p>
       </div>
     `;
   }).join('');
@@ -1345,9 +1360,16 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Credentials are held in memory only. Clear protected panels on session loss.
   let ownerActive=false;
+  let inbox=null;
+  let inboxRequest=0;
+  let inboxBusy=false;
   let attempt=0;
   function clearAdmin(){
     ownerActive=false;
+    inbox=null;
+    inboxRequest++;
+    document.getElementById('stat-unique-visitors').textContent='—';
+    adminEmailInput.value='';
     adminPasswordInput.value='';
     document.querySelectorAll('.admin-modal.active:not(#admin-login-modal)').forEach(el=>el.classList.remove('active'));
     adminMessagesList?.replaceChildren();
@@ -1443,12 +1465,14 @@ document.addEventListener('DOMContentLoaded', () => {
   
   function escapeHtml(str) {
     if (!str) return '';
-    return str.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
+    return String(str).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#039;");
   }
 
-  // Asynchronously render messages from global database with local fallback
+  // Private messages stay in this verified session only.
   async function renderMessagesList() {
-    if (!adminMessagesList) return;
+    if (!adminMessagesList || !ownerActive || inboxBusy) return;
+    const request=++inboxRequest;
+    inbox=null;
     
     // Show spinner loader
     adminMessagesList.innerHTML = `
@@ -1459,15 +1483,13 @@ document.addEventListener('DOMContentLoaded', () => {
     `;
     
     try {
-      const sbMessages = await dbGet('messages');
-      if(!ownerActive)return;
-      if (sbMessages !== null) {
-        const messages = Array.isArray(sbMessages) ? sbMessages : [];
-        
-        // Cache backup locally
-        try {
-          localStorage.setItem('contact_messages', JSON.stringify(messages));
-        } catch (e) {}
+      const {data,error}=await getSupabaseClient().from(window.SUPABASE_CONFIG.table || 'portfolio_store')
+        .select('value,updated_at').eq('key','messages').maybeSingle();
+      if(!ownerActive || request!==inboxRequest)return;
+      if(error || (data && !Array.isArray(data.value)))throw Error('Inbox unavailable');
+      inbox=data;
+      const messages=data?.value || [];
+
         
         if (!messages.length) {
           adminMessagesList.innerHTML = '<p style="color: var(--text-muted); font-size: 13px; text-align: center; padding: 20px 0;">No messages received yet.</p>';
@@ -1485,27 +1507,10 @@ document.addEventListener('DOMContentLoaded', () => {
             </div>
           `).reverse().join('');
         }
-      } else {
-        throw new Error("Bad status");
-      }
-    } catch (err) {
-      console.warn("Global database sync failed, using offline cache:", err);
-      const messages = JSON.parse(localStorage.getItem('contact_messages')) || [];
-      if (!messages.length) {
-        adminMessagesList.innerHTML = '<p style="color: var(--text-muted); font-size: 13px; text-align: center; padding: 20px 0;">No messages received (Offline).</p>';
-      } else {
-        adminMessagesList.innerHTML = messages.map((m, idx) => `
-          <div class="admin-item" style="flex-direction: column; align-items: flex-start; gap: 8px; padding: 15px; margin-bottom: 5px;">
-            <div style="display: flex; justify-content: space-between; width: 100%; align-items: center;">
-              <h5 style="color: var(--accent-color); font-size: 14px; font-weight: 600; margin: 0;">${escapeHtml(m.name)} (Offline)</h5>
-              <button class="btn-del" onclick="deleteMessage(${idx})" style="background: transparent; border: none; cursor: pointer; padding: 5px; font-size: 14px; color: #ef4444;">Delete</button>
-            </div>
-            <div style="font-size: 12px; color: var(--info-color); font-weight: 500;">Email: <a href="mailto:${escapeHtml(m.email)}" style="color: var(--info-color); text-decoration: underline;">${escapeHtml(m.email)}</a></div>
-            <div style="font-size: 12px; color: var(--text-muted); font-weight: 500;">Subject: ${escapeHtml(m.subject)}</div>
-            <p style="font-size: 13px; color: var(--text-main); line-height: 1.5; margin: 5px 0 0; white-space: pre-wrap; width: 100%; border-top: 1px solid var(--border-color); padding-top: 8px;">${escapeHtml(m.message)}</p>
-            <div style="font-size: 11px; color: var(--text-muted); width: 100%; text-align: right; margin-top: 5px;">${escapeHtml(m.date)}</div>
-          </div>
-        `).reverse().join('');
+    } catch {
+      if(ownerActive && request===inboxRequest){
+        inbox=null;
+        adminMessagesList.textContent='Unable to load messages. Please reload the inbox.';
       }
     }
   }
@@ -1600,8 +1605,8 @@ document.addEventListener('DOMContentLoaded', () => {
         adminCertsList.innerHTML = certs.map((c, idx) => `
           <div class="admin-item">
             <div class="admin-item-info">
-              <h5>${c.title}</h5>
-              <span>${c.org}</span>
+              <h5>${plain(c.title)}</h5>
+              <span>${plain(c.org)}</span>
             </div>
             <div class="admin-item-actions">
               <button class="btn-edit" onclick="editCertificate(${idx})">Edit</button>
@@ -1621,8 +1626,8 @@ document.addEventListener('DOMContentLoaded', () => {
         adminEducationList.innerHTML = education.map((e, idx) => `
           <div class="admin-item">
             <div class="admin-item-info">
-              <h5>${e.degree}</h5>
-              <span>${e.institution} (${e.duration})</span>
+              <h5>${plain(e.degree)}</h5>
+              <span>${plain(e.institution)} (${plain(e.duration)})</span>
             </div>
             <div class="admin-item-actions">
               <button class="btn-edit" onclick="editEducation(${idx})">Edit</button>
@@ -1642,8 +1647,8 @@ document.addEventListener('DOMContentLoaded', () => {
         adminBlogList.innerHTML = blogs.map((b, idx) => `
           <div class="admin-item">
             <div class="admin-item-info">
-              <h5>${b.title}</h5>
-              <span>${b.date}</span>
+              <h5>${plain(b.title)}</h5>
+              <span>${plain(b.date)}</span>
             </div>
             <div class="admin-item-actions">
               <button class="btn-edit" onclick="editBlog(${idx})">Edit</button>
@@ -1704,54 +1709,29 @@ document.addEventListener('DOMContentLoaded', () => {
     }
   };
 
-  window.deleteMessage = async function(idx) {
-    if (confirm('Are you sure you want to delete this message?')) {
-      try {
-        adminMessagesList.innerHTML = `
-          <div style="display: flex; align-items: center; justify-content: center; padding: 40px 0; color: var(--text-muted); gap: 10px;">
-            <i class="fas fa-spinner fa-spin" style="font-size: 20px; color: #ef4444;"></i>
-            <span>Deleting message from database...</span>
-          </div>
-        `;
-        
-        const sbMsgs = await dbGet('messages');
-        const messages = Array.isArray(sbMsgs) ? sbMsgs : (JSON.parse(localStorage.getItem('contact_messages')) || []);
-        
-        const actualIdx = messages.length - 1 - idx;
-        if (actualIdx >= 0 && actualIdx < messages.length) {
-          messages.splice(actualIdx, 1);
-          await dbSet('messages', messages);
-          localStorage.setItem('contact_messages', JSON.stringify(messages));
-        }
-      } catch (err) {
-        console.warn("Delete message failed globally:", err);
-      } finally {
-        renderMessagesList();
-      }
+  async function removeMessages(index){
+    if (!ownerActive || inboxBusy || !inbox?.value.length) return;
+    const clear=index===null;
+    if (!clear && (!Number.isInteger(index) || !inbox.value[index])) return;
+    if (!confirm(clear ? 'Delete ALL received messages? This cannot be undone.' : 'Delete this message?')) return;
+    const current=inbox;
+    const next=clear ? [] : current.value.filter((_,i)=>i!==index);
+    inboxBusy=true;
+    try {
+      // Reject stale selections if another session changed the inbox.
+      const {data,error}=await getSupabaseClient().from(window.SUPABASE_CONFIG.table || 'portfolio_store')
+        .update({value:next,updated_at:new Date().toISOString()})
+        .eq('key','messages').eq('updated_at',current.updated_at).select('key').single();
+      if(error || data?.key!=='messages')throw Error();
+    } catch {
+      if(ownerActive && inbox===current)alert('Deletion could not be confirmed. Check the refreshed inbox before retrying.');
+    } finally {
+      inboxBusy=false;
+      await renderMessagesList();
     }
-  };
-
-  if (btnClearMessages) {
-    btnClearMessages.addEventListener('click', async () => {
-      if (confirm('Are you sure you want to delete ALL received messages? This cannot be undone.')) {
-        try {
-          adminMessagesList.innerHTML = `
-            <div style="display: flex; align-items: center; justify-content: center; padding: 40px 0; color: var(--text-muted); gap: 10px;">
-              <i class="fas fa-spinner fa-spin" style="font-size: 20px; color: #ef4444;"></i>
-              <span>Clearing all messages...</span>
-            </div>
-          `;
-          
-          await dbSet('messages', []);
-          localStorage.setItem('contact_messages', JSON.stringify([]));
-        } catch (err) {
-          console.warn("Clear messages failed globally:", err);
-        } finally {
-          renderMessagesList();
-        }
-      }
-    });
   }
+  window.deleteMessage=index=>removeMessages(index);
+  btnClearMessages?.addEventListener('click',()=>removeMessages(null));
 
   if (btnReloadMessages) {
     btnReloadMessages.addEventListener('click', async () => {
@@ -2341,7 +2321,7 @@ document.addEventListener('DOMContentLoaded', () => {
       selectedCertBase64 = c.pdf || "";
       selectedCertFile = null;
       if (certUploadText) {
-        certUploadText.textContent = c.title ? `${c.title}.pdf` : "Existing PDF Certificate Loaded";
+        certUploadText.textContent = c.title ? `${plain(c.title)}.pdf` : "Existing PDF Certificate Loaded";
       }
       if (certUploadInfo) certUploadInfo.textContent = "Drag & Drop a new PDF to replace it";
       if (certUploadZone) {
@@ -2847,7 +2827,7 @@ const defaultEducation = ${education};`;
     }
 
     if (['contact', 'hire', 'email', 'phone', 'job', 'reach', 'linkedin', 'insta', 'mail'].some(w => query.includes(w))) {
-      return '<strong>Get in touch</strong><br>Phaneendra is open to internships and collaborations.<br><br><a href="mailto:' + profile.email + '">' + profile.email + '</a><br><a href="' + profile.linkedin + '" target="_blank" rel="noopener">LinkedIn &#8599;</a><br><a href="' + profile.github + '" target="_blank" rel="noopener">GitHub &#8599;</a>';
+      return '<strong>Get in touch</strong><br>Phaneendra is open to internships and collaborations.<br><br><a href="mailto:' + plain(profile.email) + '">' + plain(profile.email) + '</a><br><a href="' + plain(websiteLink(profile.linkedin)) + '" target="_blank" rel="noopener">LinkedIn &#8599;</a><br><a href="' + plain(websiteLink(profile.github)) + '" target="_blank" rel="noopener">GitHub &#8599;</a>';
     }
 
     // Hobbies / Interests
@@ -2883,7 +2863,7 @@ const defaultEducation = ${education};`;
           <strong style="color: var(--heading-color);">${plain(p.title)}</strong> <span style="font-size: 11px; background: rgba(var(--glass-rgb), 0.05); padding: 2px 6px; border-radius: 4px; color: var(--accent-color); font-weight: 600;">${plain(p.tag || "Project")}</span><br>
           <span style="font-size: 13px; color: var(--text-muted);">${plain(p.description || "")}</span><br>
           <a href="#case/${plain(p.slug)}" style="color: var(--accent-color)">Case study →</a>
-          ${p.live ? `| <a href="${p.live}" target="_blank" style="color: var(--accent-color); font-size: 12px; text-decoration: none; font-weight: 500;"><i class="fas fa-external-link-alt"></i> Live Demo</a>` : ''}
+          ${p.live ? `| <a href="${plain(websiteLink(p.live))}" target="_blank" style="color: var(--accent-color); font-size: 12px; text-decoration: none; font-weight: 500;"><i class="fas fa-external-link-alt"></i> Live Demo</a>` : ''}
         </li>
       `).join('');
       
@@ -2908,8 +2888,8 @@ const defaultEducation = ${education};`;
       }
       const certList = certs.slice(0, 3).map(c => `
         <li style="margin-bottom: 8px; list-style-type: none; border-left: 2px solid #10b981; padding-left: 10px;">
-          🏆 <strong>${c.title}</strong><br>
-          <span style="font-size: 12px; color: var(--text-muted);">Organized by ${c.org} | ${c.date}</span>
+          🏆 <strong>${plain(c.title)}</strong><br>
+          <span style="font-size: 12px; color: var(--text-muted);">Organized by ${plain(c.org)} | ${plain(c.date)}</span>
         </li>
       `).join('');
       
@@ -3206,7 +3186,7 @@ const defaultEducation = ${education};`;
     listEl.innerHTML = sorted.map(([country, count]) => `
       <div style="display: flex; justify-content: space-between; padding: 10px; background: rgba(255,255,255,0.03); border-radius: 8px;">
         <span style="color: var(--text-main); font-size: 14px; font-weight: 500;">${plain(country)}</span>
-        <span style="color: var(--accent-color); font-weight: 700;">${count}</span>
+        <span style="color: var(--accent-color); font-weight: 700;">${plain(count)}</span>
       </div>
     `).join('');
   }
@@ -3217,6 +3197,7 @@ const defaultEducation = ${education};`;
       btnReloadAnalytics.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Loading...';
       try {
         const payload = await dbGet('analytics');
+        if (!document.getElementById('admin-dashboard-modal')?.classList.contains('active')) return;
         let data = (payload && typeof payload === 'object') ? payload : { views: 0, visitors: 0, countries: {} };
         const elVisitors = document.getElementById('stat-unique-visitors');
         if (elVisitors) elVisitors.textContent = data.visitors || 0;
