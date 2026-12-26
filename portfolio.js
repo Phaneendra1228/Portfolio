@@ -58,10 +58,24 @@ window.expandProjects=rows=>{
      problem:s?.problem||'',design:s?.design||'',review:s?.review||''}
  })
 }
+// The in-progress study can be featured independently of the public catalog.
+const concept=studies.find(p=>p.slug==='industrialsymbio')
+function resolveStudy(key){
+ const saved=catalog.find(p=>p.slug===key)
+ if(saved||key!==concept.slug)return saved
+ const feature=settings?.building
+ return {...concept,image:artworkForProject(concept.title),
+   summary:feature?.project===key?feature.description:concept.summary}
+}
+window.buildingChoices=()=>{
+ const rows=projectRecords()
+ if(!rows.some(p=>p.slug===concept.slug))rows.push({...resolveStudy(concept.slug),standalone:true})
+ return rows
+}
 function updateProjects(){
  catalog=projectRecords().map(p=>({...p,summary:p.description,domains:splitList(p.tag)}))
  featured=catalog.slice(0,3)
- if(settings){buildingLink();renderSkills(settings.skills);if(home.hidden)route()}
+ if(settings){buildingLink();renderSkills(settings.skills);if(home.hidden)route(true)}
  $('#projectTotal').textContent=$('#nProjects').textContent=catalog.length
  grid.querySelectorAll('.box').forEach((el,i)=>{
    const p=featured[i]
@@ -233,7 +247,11 @@ document.addEventListener('click',event=>{
  pageJump(section.id==='home'?0:Math.max(0,section.getBoundingClientRect().top+scrollY-78))
 })
 const originalTitle=document.title
-function route(){
+function route(refresh=false){
+ const updating=refresh===true
+ const focused=updating&&panel.contains(document.activeElement)?document.activeElement:null
+ const cursor=focused?.selectionStart
+ const previousY=scrollY
  const [path,query]=location.hash.slice(1).split('?')
  const detail=['all-certificates','projects','writing','gallery','recruiter'].includes(path)||path.startsWith('case/')
  const returning=home.hidden
@@ -262,7 +280,7 @@ function route(){
  if(path==='projects')library(new URLSearchParams(query))
  if(path.startsWith('case/')){
    panel.innerHTML+='<a class="back" href="#projects">All projects</a>'
-   study(catalog.find(p=>p.slug===path.slice(5)))
+   study(resolveStudy(path.slice(5)))
  }
  if(path==='recruiter')recruiter()
  if(path==='gallery')panel.innerHTML+=gallery()
@@ -271,6 +289,15 @@ function route(){
    panel.append($('#blogGrid'))
  }
  document.title=panel.querySelector('h1').textContent+' · Phaneendra'
+ if(updating){
+   const replacement=focused?.id&&document.getElementById(focused.id)
+   if(replacement){
+     replacement.focus({preventScroll:true})
+     if(cursor!=null)replacement.setSelectionRange(cursor,cursor)
+   }
+   if(scrollY!==previousY)pageJump(previousY,true)
+   return
+ }
  panel.focus({preventScroll:true})
  requestAnimationFrame(()=>{if(home.hidden)pageJump(0,true)})
 }
@@ -339,7 +366,7 @@ function renderSkills(data){
  }))
 }
 function buildingLink(){
- const p=catalog.find(p=>p.slug===settings.building.project)
+ const p=resolveStudy(settings.building.project)
  const a=$('.building a')
  a.hidden=!p
  if(p)a.href='#case/'+p.slug
@@ -409,12 +436,16 @@ function applySettings(data,changed){
  $('#activity').hidden=!feed.show
  $('#activity .more').href='https://github.com/'+encodeURIComponent(feed.username)
  if((!changed||changed==='feed')&&feed.show)activity(feed)
- if(home.hidden)route()
+ if(home.hidden)route(true)
 }
 function gallery(){
  return `<h1>Achievement Gallery</h1><div class="duo"><div>${settings.moments.items.map(m=>`<article><small>${escape(m.event)}</small><h2>${escape(m.title)}</h2><p>${escape(m.description)}</p>${safeAsset(m.image)?`<a href="${escape(m.image)}" target="_blank" rel="noopener"><img src="${escape(m.image)}" alt="${escape(m.title)}"></a>`:''}</article>`).join('')}</div><article><h2>Certificates</h2>${records.filter(r=>safeAsset(r.pdf)).map(r=>`<a class="proof" target="_blank" rel="noopener" href="${escape(r.pdf)}">${safeAsset(r.image)?`<img loading="lazy" src="${escape(r.image)}" alt="">`:''}${escape(r.title)} ↗</a>`).join('')}</article></div>`
 }
 setupEditor(originalAwards,tools,applySettings)
+new MutationObserver(()=>{if(location.hash==='#recruiter')route(true)})
+ .observe($('#educationGrid'),{childList:true})
+new MutationObserver(()=>{if(location.hash==='#recruiter')route(true)})
+ .observe($('#home h1'),{childList:true})
 addEventListener('hashchange',route)
 route()
 })()

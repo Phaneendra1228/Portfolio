@@ -12,7 +12,7 @@ function editorField(key,spec,value=''){
  const input=document.createElement(type==='area'?'textarea':type==='project'?'select':'input')
  if(type==='project'){
    input.add(new Option('No link',''))
-   projectRecords().forEach(p=>input.add(new Option(p.title,p.slug)))
+   buildingChoices().forEach(p=>input.add(new Option(p.title,p.slug)))
  }
  input.dataset.field=key
  if(type==='area')input.rows=3
@@ -94,14 +94,14 @@ function buildingEditor(main,dirty,out){
    const select=field('project')
    const value=select.value
    select.replaceChildren(new Option('No link',''))
-   for(const p of projectRecords())select.add(new Option(p.title,p.slug))
+   for(const p of buildingChoices())select.add(new Option(p.title,p.slug))
    select.value=value
    edit.disabled=!select.value
  }
  function selectProject(p){
    field('project').value=p.slug
    field('title').value=p.title
-   field('description').value=p.description
+   field('description').value=p.description||p.summary||''
    field('link').value='Read the '+p.title+' case study →'
    edit.disabled=false
    dirty()
@@ -116,7 +116,16 @@ function buildingEditor(main,dirty,out){
  }
  edit.onclick=()=>{
    const index=projectRecords().findIndex(p=>p.slug===field('project').value)
-   if(index>=0)open(index)
+   if(index>=0)return open(index)
+   const draft=buildingChoices().find(p=>p.slug===field('project').value&&p.standalone)
+   if(!draft)return
+   open(-1)
+   document.getElementById('form-proj-title').value=draft.title
+   document.getElementById('form-proj-category').value=draft.domains.join(', ')
+   document.getElementById('form-proj-desc').value=field('description').value||draft.summary
+   document.getElementById('project-form-title').textContent='Add case study to project library'
+   populateStudy(draft,projectRecords().length)
+   document.getElementById('study-position').max=projectRecords().length+1
  }
  create.onclick=()=>open(-1)
  projectForm.addEventListener('study-saved',event=>{
@@ -129,7 +138,7 @@ function buildingEditor(main,dirty,out){
    const select=field('project')
    main.prepend(select.closest('.edit-field'),actions)
    select.onchange=()=>{
-     const p=projectRecords().find(p=>p.slug===select.value)
+     const p=buildingChoices().find(p=>p.slug===select.value)
      if(p)selectProject(p)
      else edit.disabled=true
    }
@@ -310,7 +319,7 @@ function setupEditor(awards,tools,apply){
      if(id==='skills')data.version=2
      if(id==='feed')data.limit=Number(data.limit)
      if(section.collection)data.items=Array.from(list.children,readFields)
-     if(id==='building'&&data.project&&!projectRecords().some(p=>p.slug===data.project))data.project=''
+     if(id==='building'&&data.project&&!buildingChoices().some(p=>p.slug===data.project))data.project=''
      const previous=state[id]
      state[id]=data
      pending[id]=true

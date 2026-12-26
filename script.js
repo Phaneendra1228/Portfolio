@@ -3185,6 +3185,7 @@ const defaultEducation = ${education};`;
       sessionStorage.setItem('has_visited', 'true');
     }
 
+    renderCountries(currentData.countries);
     // Populate DOM initially
     const elVisitors = document.getElementById('stat-unique-visitors');
     if (elVisitors) elVisitors.textContent = currentData.visitors || 0;
