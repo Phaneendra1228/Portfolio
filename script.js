@@ -11,7 +11,7 @@ function getSupabaseClient() {
   if (cfg.url.startsWith('YOUR_SUPABASE_') || cfg.anonKey.startsWith('YOUR_SUPABASE_')) {
     return null;
   }
-  _supabaseClient = window.supabase.createClient(cfg.url, cfg.anonKey);
+  _supabaseClient = window.supabase.createClient(cfg.url, cfg.anonKey, {auth:{persistSession:false,detectSessionInUrl:false,autoRefreshToken:true}});
   return _supabaseClient;
 }
 
@@ -1276,19 +1276,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Open modals flow
   const openAdminFlow = () => {
-    if (sessionStorage.getItem('admin_logged_in') === 'true') {
-      openDashboard();
-    } else {
-      loginModal.classList.add('active');
-      if (adminEmailInput) {
-        adminEmailInput.value = '';
-        adminEmailInput.focus();
-      }
-      if (adminPasswordInput) {
-        adminPasswordInput.value = '';
-      }
-      loginError.style.display = 'none';
-    }
+    loginModal.classList.add('active');
+    adminPasswordInput.value='';
+    adminEmailInput.focus();
+    loginError.style.display='none';
     // Automatically reset mobile hamburger close icon back to active bars state
     const menuBtnIcon = document.querySelector('.menu-btn i');
     if (menuBtnIcon) menuBtnIcon.classList.remove('active');
@@ -1334,7 +1325,7 @@ document.addEventListener('DOMContentLoaded', () => {
       m.btn.addEventListener('click', () => {
         m.modal.classList.remove('active');
         if (m.modal === dashboardModal) {
-          sessionStorage.removeItem('admin_logged_in');
+          endAdminSession();
         }
       });
     }
@@ -1346,17 +1337,31 @@ document.addEventListener('DOMContentLoaded', () => {
       if (e.target === modal) {
         modal.classList.remove('active');
         if (modal === dashboardModal) {
-          sessionStorage.removeItem('admin_logged_in');
+          endAdminSession();
         }
       }
     });
   });
 
-  // Automatically logout if the user reloads the page or navigates away
-  window.addEventListener('beforeunload', () => {
-    sessionStorage.removeItem('admin_logged_in');
+  // Credentials are held in memory only. Clear protected panels on session loss.
+  let ownerActive=false;
+  let attempt=0;
+  function clearAdmin(){
+    ownerActive=false;
+    adminPasswordInput.value='';
+    document.querySelectorAll('.admin-modal.active:not(#admin-login-modal)').forEach(el=>el.classList.remove('active'));
+    adminMessagesList?.replaceChildren();
+    document.getElementById('stat-countries-list')?.replaceChildren();
+  }
+  function endAdminSession(){
+    attempt++;
+    clearAdmin();
+    getSupabaseClient()?.auth.signOut({scope:'local'}).catch(()=>{});
+  }
+  getSupabaseClient()?.auth.onAuthStateChange(event=>{
+    if(event==='SIGNED_OUT')clearAdmin();
   });
-
+  window.addEventListener('pagehide',()=>{if(ownerActive)endAdminSession()});
   // Handle Login
   if (loginSubmit) {
     loginSubmit.addEventListener('click', performLogin);
@@ -1372,16 +1377,31 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
   
-  function performLogin() {
-    const emailVal = adminEmailInput ? adminEmailInput.value.trim().toLowerCase() : '';
-    const passVal = adminPasswordInput ? adminPasswordInput.value : '';
-    
-    if (emailVal === 'phanee2005@gmail.com' && passVal === 'phani@1228') {
-      sessionStorage.setItem('admin_logged_in', 'true');
+  async function performLogin(){
+    if(loginSubmit.disabled)return;
+    const sb=getSupabaseClient();
+    const id=++attempt;
+    loginSubmit.disabled=true;
+    loginError.style.display='none';
+    try{
+      if(!sb)throw Error('Authentication service unavailable.');
+      const {data,error}=await sb.auth.signInWithPassword({
+        email:adminEmailInput.value.trim(),password:adminPasswordInput.value
+      });
+      if(error||!data.user)throw Error('Sign-in failed.');
+      const check=await sb.rpc('portfolio_verify_owner');
+      if(check.error||check.data!==true||id!==attempt||!loginModal.classList.contains('active'))throw Error('Owner verification failed.');
+      ownerActive=true;
       loginModal.classList.remove('active');
       openDashboard();
-    } else {
-      loginError.style.display = 'block';
+      document.getElementById('btn-reload-analytics')?.click();
+    }catch{
+      endAdminSession();
+      loginError.textContent='Could not verify the portfolio owner. Check your Supabase sign-in and connection.';
+      loginError.style.display='block';
+    }finally{
+      adminPasswordInput.value='';
+      loginSubmit.disabled=false;
     }
   }
   
@@ -1394,6 +1414,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   // Open Dashboard Controls
   function openDashboard() {
+    if(!ownerActive)return;
     renderDashboardLists();
     populateProfileForm();
     
@@ -1439,6 +1460,7 @@ document.addEventListener('DOMContentLoaded', () => {
     
     try {
       const sbMessages = await dbGet('messages');
+      if(!ownerActive)return;
       if (sbMessages !== null) {
         const messages = Array.isArray(sbMessages) ? sbMessages : [];
         
@@ -2546,7 +2568,7 @@ document.addEventListener('DOMContentLoaded', () => {
   // Logout Trigger
   if (logoutBtn) {
     logoutBtn.addEventListener('click', () => {
-      sessionStorage.removeItem('admin_logged_in');
+      endAdminSession();
       dashboardModal.classList.remove('active');
     });
   }
@@ -3151,59 +3173,25 @@ const defaultEducation = ${education};`;
 
 // ===== VISITOR ANALYTICS =====
 (async function initAnalytics() {
-  let currentData = { views: 0, visitors: 0, countries: {} };
-  
-  // Only track unique views per session
-  const hasVisited = sessionStorage.getItem('has_visited');
-  
-  try {
-    // Fetch current stats safely from Supabase
-    const payload = await dbGet('analytics');
-    if (payload && typeof payload === 'object') {
-      currentData = payload;
-    }
-    
-    if (!currentData.countries) currentData.countries = {};
-    
-    if (!hasVisited) {
-      // Increment stats
-      currentData.views = (currentData.views || 0) + 1;
-      
-      // If no local storage flag, count as unique visitor
-      if (!localStorage.getItem('unique_visitor')) {
-        currentData.visitors = (currentData.visitors || 0) + 1;
-        localStorage.setItem('unique_visitor', 'true');
-        
-        // Fetch location for unique visitors
-        try {
-          const locRes = await fetch('https://ipapi.co/json/');
-          if (locRes.ok) {
-            const locData = await locRes.json();
-            if (locData.country_name) {
-              const cName = locData.country_name;
-              currentData.countries[cName] = (currentData.countries[cName] || 0) + 1;
-            }
-          }
-        } catch(err) {
-          console.warn('Geolocation failed:', err);
-        }
+  if (!sessionStorage.getItem('has_visited')) {
+    const first_visit=!localStorage.getItem('unique_visitor');
+    (async()=>{
+      const sb=getSupabaseClient();
+      if(!sb)return;
+      let country_name=null;
+      if(first_visit){
+        try{
+          const response=await fetch('https://ipapi.co/json/',{signal:AbortSignal.timeout(4000)});
+          if(response.ok)country_name=(await response.json()).country_name||null;
+        }catch{}
       }
-      
-      // Save back to Supabase
-      await dbSet('analytics', currentData);
-      
-      sessionStorage.setItem('has_visited', 'true');
-    }
-
-    renderCountries(currentData.countries);
-    // Populate DOM initially
-    const elVisitors = document.getElementById('stat-unique-visitors');
-    if (elVisitors) elVisitors.textContent = currentData.visitors || 0;
-
-  } catch (err) {
-    console.warn("Analytics error:", err);
+      const {error}=await sb.rpc('portfolio_visit',{first_visit,country_name});
+      if(!error){
+        sessionStorage.setItem('has_visited','true');
+        localStorage.setItem('unique_visitor','true');
+      }
+    })().catch(()=>{});
   }
-
   // Admin Panel Analytics Reload Logic
   function renderCountries(countriesObj) {
     const listEl = document.getElementById('stat-countries-list');
@@ -3217,7 +3205,7 @@ const defaultEducation = ${education};`;
     const sorted = Object.entries(countriesObj).sort((a, b) => b[1] - a[1]);
     listEl.innerHTML = sorted.map(([country, count]) => `
       <div style="display: flex; justify-content: space-between; padding: 10px; background: rgba(255,255,255,0.03); border-radius: 8px;">
-        <span style="color: var(--text-main); font-size: 14px; font-weight: 500;">${country}</span>
+        <span style="color: var(--text-main); font-size: 14px; font-weight: 500;">${plain(country)}</span>
         <span style="color: var(--accent-color); font-weight: 700;">${count}</span>
       </div>
     `).join('');
@@ -3241,12 +3229,5 @@ const defaultEducation = ${education};`;
       }
     });
     
-    // Initial fetch on admin load can trigger this manually
-    const adminFloatBtn = document.querySelector('#admin-float-btn');
-    if(adminFloatBtn) {
-      adminFloatBtn.addEventListener('click', () => {
-        setTimeout(() => btnReloadAnalytics.click(), 500);
-      });
-    }
   }
 })();
