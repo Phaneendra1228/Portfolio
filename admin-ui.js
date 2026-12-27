@@ -47,9 +47,13 @@
       const field = label.parentElement.querySelector('input,textarea,select');
       if (field?.id && !label.htmlFor) label.htmlFor = field.id;
     });
+    let certificateScroll;
     new MutationObserver(() => {
       const current = active();
       if (dialog.classList.contains('active')) {
+        if (dialog.id === 'cert-form-modal') {
+          certificateScroll = document.getElementById('tab-certs').scrollTop;
+        }
         if (!previous && !dialog.contains(document.activeElement)) previous = document.activeElement;
         requestAnimationFrame(() => {
           if (current !== active() || current !== dialog) return;
@@ -58,7 +62,14 @@
           (start || current.querySelector('.close-modal')).focus({preventScroll:true});
         });
       } else if (current) {
-        (current.querySelector('.tab-content.active .admin-btn-sm') || current.querySelector('.close-modal')).focus();
+        let target = current.querySelector('.tab-content.active .admin-btn-sm');
+        if (current === dashboard && dialog.id === 'cert-form-modal') {
+          // Saving replaces the list, so find the new button after the render.
+          const index = document.getElementById('cert-edit-index').value;
+          if (index !== '') target = dashboard.querySelectorAll('#admin-certs-list .btn-edit')[index] || target;
+          document.getElementById('tab-certs').scrollTop = certificateScroll ?? 0;
+        }
+        (target || current.querySelector('.close-modal')).focus({preventScroll:true});
       } else {
         (previous || document.querySelector('#admin-float-btn'))?.focus({preventScroll:true});
         previous = null;
