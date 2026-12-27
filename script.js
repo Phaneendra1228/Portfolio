@@ -756,10 +756,11 @@ const scrollProgress = document.getElementById('scroll-progress');
 // Keep wheel smoothing off nested scrollers and leave touch gestures native.
 const reducedScroll = matchMedia('(prefers-reduced-motion: reduce)');
 let smoothPage;
+const nativeTouchScroll = matchMedia('(pointer: coarse), (max-width: 820px)');
 function configureScroll(){
   smoothPage?.destroy();
   smoothPage = null;
-  if (reducedScroll.matches || !window.Lenis) return;
+  if (nativeTouchScroll.matches || reducedScroll.matches || !window.Lenis) return;
   smoothPage = new Lenis({
     autoRaf:true, lerp:0.135, syncTouch:false,
     prevent:node=>node.matches?.('dialog,.admin-modal,.ai-chat-window,.menu.active,textarea,select,[data-lenis-prevent]'),
@@ -767,6 +768,7 @@ function configureScroll(){
   });
 }
 configureScroll();
+nativeTouchScroll.addEventListener('change',configureScroll);
 reducedScroll.addEventListener('change',configureScroll);
 function pageJump(top,instant=false){
   if(smoothPage){
@@ -943,13 +945,14 @@ function loadCertificates() {
   ]);
   grid.innerHTML = certs.map(c => {
     const filename = (c.pdf || '').split(/[?#]/)[0].split('/').pop().replaceAll('%20', ' ');
-    const preview = c.thumbnail || (learningCertificates.some(course=>course.pdf===c.pdf) ? c.pdf.slice(0,-4)+'.jpg' : previews.get(c.pdf));
+    const bundledPreview = filename === '1798228434927_HWA26-AWHD-Jujjavarapu_Naga_Venkata_Phaneendra.pdf' ? 'hackwithaditya-2k26.jpg' : '';
+    const preview = c.thumbnail || bundledPreview || (learningCertificates.some(course=>course.pdf===c.pdf) ? c.pdf.slice(0,-4)+'.jpg' : previews.get(c.pdf));
     const portraitPage = filename === 'Hackathon Certificate.pdf' || filename === 'Codesprint_2k26 Nallore.pdf';
     return `
       <a href="${plain(documentLink(c.pdf))}" target="_blank" rel="noopener noreferrer" class="cert-card">
         <div class="cert-body">
           <div class="award-art" aria-hidden="true">
-            ${preview ? `<div class="paper"><img class="${portraitPage ? 'letterbox' : ''}" loading="lazy" src="${plain(preview)}" alt=""></div>` : '<div class="paper pending-paper" hidden><img alt=""></div>'}
+            ${preview ? `<div class="paper"><img class="${portraitPage ? 'letterbox' : ''}" decoding="async" loading="${bundledPreview ? 'eager' : 'lazy'}" src="${plain(preview)}" alt=""></div>` : '<div class="paper pending-paper" hidden><img alt=""></div>'}
             <svg viewBox="0 0 100 100" fill="none">
               <path d="M30 56 17 93l18-6 10 10 9-36M70 56l13 37-18-6-10 10-9-36" fill="currentColor"/>
               <circle cx="50" cy="41" r="36" fill="currentColor" stroke="white" stroke-width="3"/>
@@ -1147,7 +1150,9 @@ async function syncProjects() {
   try {
     const payload = await dbGet('projects_data');
     if (!localStorage.getItem('projects_pending') && payload && Array.isArray(payload)) {
-      localStorage.setItem('custom_projects', JSON.stringify(payload));
+      const serialized = JSON.stringify(payload);
+      if (serialized === localStorage.getItem('custom_projects')) return;
+      localStorage.setItem('custom_projects', serialized);
       loadProjects(); // Render with latest database payload
     }
   } catch (err) {
@@ -1163,7 +1168,9 @@ async function syncCertificates() {
     const before = localStorage.getItem('custom_certificates');
     const payload = await dbGet('certs_data');
     if (!localStorage.getItem('certificates_pending') && before===localStorage.getItem('custom_certificates') && Array.isArray(payload)) {
-      localStorage.setItem('custom_certificates', JSON.stringify(payload));
+      const serialized = JSON.stringify(payload);
+      if (before === serialized) return;
+      localStorage.setItem('custom_certificates', serialized);
       loadCertificates(); // Render with latest database payload
     }
   } catch (err) {
