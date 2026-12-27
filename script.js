@@ -68,7 +68,7 @@ async function uploadFileToSupabase(folder, file) {
   const { error: uploadError } = await sb.storage
     .from(bucket)
     .upload(filePath, file, {
-      cacheControl: '3600',
+      cacheControl: folder === 'certificate-previews' ? '31536000' : '3600',
       upsert: false,
       contentType: file.type || undefined
     });
@@ -936,6 +936,7 @@ function loadCertificates() {
     return;
   }
   
+  const featured = new Set(featuredCertificates(certs));
   const previews = new Map([
     ['Knowation Learning Hackathon.pdf', 'Knowation Learning Hackathon.jpg'],
     ['Hackathon Certificate.pdf', 'Hackathon Certificate.jpg'],
@@ -943,7 +944,7 @@ function loadCertificates() {
     ['Codesprint_2k26 Nallore.pdf', 'Codesprint_2k26 Nallore.jpg'],
     ['NYXORA MREM 2K26.pdf', 'NYXORA MREM 2K26.jpg']
   ]);
-  grid.innerHTML = certs.map(c => {
+  grid.innerHTML = certs.map((c,index) => {
     const filename = (c.pdf || '').split(/[?#]/)[0].split('/').pop().replaceAll('%20', ' ');
     const bundledPreview = filename === '1798228434927_HWA26-AWHD-Jujjavarapu_Naga_Venkata_Phaneendra.pdf' ? 'hackwithaditya-2k26.jpg' : '';
     const preview = c.thumbnail || bundledPreview || (learningCertificates.some(course=>course.pdf===c.pdf) ? c.pdf.slice(0,-4)+'.jpg' : previews.get(c.pdf));
@@ -952,7 +953,7 @@ function loadCertificates() {
       <a href="${plain(documentLink(c.pdf))}" target="_blank" rel="noopener noreferrer" class="cert-card">
         <div class="cert-body">
           <div class="award-art" aria-hidden="true">
-            ${preview ? `<div class="paper"><img class="${portraitPage ? 'letterbox' : ''}" decoding="async" loading="${bundledPreview ? 'eager' : 'lazy'}" src="${plain(preview)}" alt=""></div>` : '<div class="paper pending-paper" hidden><img alt=""></div>'}
+            ${preview ? `<div class="paper"><img class="${portraitPage ? 'letterbox' : ''}" decoding="async" loading="${featured.has(index) ? 'eager' : 'lazy'}" src="${plain(preview)}" alt=""></div>` : '<div class="paper pending-paper" hidden><img alt=""></div>'}
             <svg viewBox="0 0 100 100" fill="none">
               <path d="M30 56 17 93l18-6 10 10 9-36M70 56l13 37-18-6-10 10-9-36" fill="currentColor"/>
               <circle cx="50" cy="41" r="36" fill="currentColor" stroke="white" stroke-width="3"/>
@@ -1019,12 +1020,18 @@ async function certificatePreview(source){
   try{
     const page=await (await task.promise).getPage(1);
     const size=page.getViewport({scale:1});
-    const viewport=page.getViewport({scale:720/Math.max(size.width,size.height)});
+    const viewport=page.getViewport({scale:860/Math.max(size.width,size.height)});
     const canvas=document.createElement('canvas');
     canvas.width=Math.ceil(viewport.width);
     canvas.height=Math.ceil(viewport.height);
     await page.render({canvasContext:canvas.getContext('2d'),viewport}).promise;
-    return canvas.toDataURL('image/jpeg',.86);
+    if (source instanceof File) {
+      // Store a compact, independently cacheable preview instead of embedding it in JSON.
+      const blob = await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.82));
+      if (!blob) throw Error('Unable to create certificate preview.');
+      return new File([blob], 'preview.jpg', {type:blob.type});
+    }
+    return canvas.toDataURL('image/jpeg',.82);
   }finally{await task.destroy()}
 }
 let previewObserver;
@@ -1810,6 +1817,7 @@ document.addEventListener('DOMContentLoaded', () => {
   if (certFileInput) {
     certFileInput.addEventListener('change', (e) => {
       const file = e.target.files[0];
+      selectedCertFile = null;
       if (file) {
         if (file.type !== "application/pdf") {
           alert("Please upload a PDF file only!");
@@ -1823,18 +1831,9 @@ document.addEventListener('DOMContentLoaded', () => {
         }
         
         selectedCertFile = file;
-        const reader = new FileReader();
-        reader.onload = function(evt) {
-          if(selectedCertFile!==file)return;
-          selectedCertBase64 = evt.target.result;
-          if (certUploadText) certUploadText.textContent = file.name;
-          if (certUploadInfo) certUploadInfo.textContent = `Size: ${(file.size / 1024).toFixed(1)} KB (Ready to save)`;
-          if (certUploadZone) {
-            certUploadZone.style.borderColor = "#10b981";
-            certUploadZone.style.background = "rgba(16, 185, 129, 0.05)";
-          }
-        };
-        reader.readAsDataURL(file);
+        if (certUploadText) certUploadText.textContent = file.name;
+        if (certUploadInfo) certUploadInfo.textContent = 'An optimized preview will be created when you save.';
+        certUploadZone.style.borderColor = "#10b981";
       }
     });
   }
@@ -1881,7 +1880,7 @@ document.addEventListener('DOMContentLoaded', () => {
     });
     
     certUploadZone.addEventListener('dragleave', () => {
-      if (selectedCertBase64) {
+      if (selectedCertFile || selectedCertBase64) {
         certUploadZone.style.borderColor = "#10b981";
         certUploadZone.style.background = "rgba(16, 185, 129, 0.05)";
       } else {
@@ -1908,20 +1907,32 @@ document.addEventListener('DOMContentLoaded', () => {
 
       try {
         const file = selectedCertFile;
-        const thumbnail = file ? await certificatePreview(file) : undefined;
-        if(file!==selectedCertFile)throw new Error('The selected file changed. Save again.');
-        let certPdfUrl = selectedCertBase64;
-        if (file && getSupabaseClient()) {
-          const uploaded = await uploadFileToSupabase('certificates', file);
-          certPdfUrl = uploaded.url;
-        }
-
         const idx = document.getElementById('cert-edit-index').value;
+        const snapshot = localStorage.getItem('custom_certificates');
         const certs = portfolioCertificates();
+        let certPdfUrl = selectedCertBase64;
+        let thumbnail = certs[idx]?.thumbnail;
+        if (file) {
+          btn.textContent = 'Creating preview...';
+          const preview = await certificatePreview(file);
+          if (file !== selectedCertFile) throw Error('File changed. Save again.');
+          btn.textContent = 'Uploading preview and PDF...';
+          const image = await uploadFileToSupabase('certificate-previews', preview);
+          try {
+            certPdfUrl = (await uploadFileToSupabase('certificates', file)).url;
+          } catch (error) {
+            await deleteFileFromSupabase(image.path).catch(()=>{});
+            throw error;
+          }
+          thumbnail = image.url;
+        }
+        if (!ownerActive || file !== selectedCertFile || idx !== document.getElementById('cert-edit-index').value ||
+            snapshot !== localStorage.getItem('custom_certificates')) {
+          throw Error('The form or certificate list changed. Reopen the certificate and try again.');
+        }
         
         const newCert = {
-          includesAnthropic: true, badgeExplicit:true,
-          thumbnail:file ? thumbnail : certs[idx]?.thumbnail,
+          ...certs[idx], thumbnail, includesAnthropic:true, badgeExplicit:true,
           title: document.getElementById('form-cert-title').value,
           org: document.getElementById('form-cert-org').value,
           badge: document.getElementById('form-cert-badge-type').value,
@@ -2245,7 +2256,7 @@ document.addEventListener('DOMContentLoaded', () => {
       selectedCertBase64 = "";
       selectedCertFile = null;
       if (certUploadText) certUploadText.textContent = "Drag & Drop or Click to Upload PDF";
-      if (certUploadInfo) certUploadInfo.textContent = "Maximum size: 2MB";
+      if (certUploadInfo) certUploadInfo.textContent = "PDF up to 10 MB with automatic preview";
       if (certUploadZone) {
         certUploadZone.style.borderColor = "rgba(6, 182, 212, 0.3)";
         certUploadZone.style.background = "rgba(var(--glass-rgb), 0.01)";
