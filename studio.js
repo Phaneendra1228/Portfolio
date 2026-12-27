@@ -53,7 +53,7 @@
   const links = document.querySelectorAll('.menu a[href^="#"]:not([href="#"])');
   const menu = find('#site-menu');
   function markSection(link) {
-    if (!link || !menu.offsetWidth) return;
+    if (!link || matchMedia('(max-width:1100px)').matches || !menu.offsetWidth) return;
     const rect = link.getBoundingClientRect();
     menu.style.setProperty('--active-left', (rect.left - menu.getBoundingClientRect().left) + 'px');
     menu.style.setProperty('--active-width', rect.width + 'px');
@@ -114,7 +114,7 @@
     img.addEventListener('error', fallback);
     if (img.complete && !img.naturalWidth) fallback();
   });
-  if (!motion.matches || !('IntersectionObserver' in window)) return;
+  if (matchMedia('(pointer: coarse), (max-width: 820px)').matches || !motion.matches || !('IntersectionObserver' in window)) return;
   const observer = new IntersectionObserver(entries => {
     let order = 0;
     for (const entry of entries) {

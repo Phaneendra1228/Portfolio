@@ -777,18 +777,20 @@ function pageJump(top,instant=false){
       easing:t=>1-Math.pow(1-t,3)});
   }else window.scrollTo({top,behavior:instant||reducedScroll.matches?'instant':'smooth'});
 }
+const nativeProgress = CSS.supports('animation-timeline: scroll(root)');
 let scrollRange=1;
+let pastNav=false, pastTop=false;
 function paintScroll(){
   const y=window.scrollY;
-  nav?.classList.toggle('scrolled',y>50);
-  scrollUpBtn?.classList.toggle('show',y>500);
-  if(scrollProgress)scrollProgress.style.transform='scaleX('+Math.min(1,Math.max(0,y/scrollRange))+')';
+  if (pastNav !== (y>50)) nav?.classList.toggle('scrolled',pastNav=y>50);
+  if (pastTop !== (y>500)) scrollUpBtn?.classList.toggle('show',pastTop=y>500);
+  if(scrollProgress && !nativeProgress)scrollProgress.style.transform='scaleX('+Math.min(1,Math.max(0,y/scrollRange))+')';
 }
 function measurePage(){
-  scrollRange=Math.max(1,document.documentElement.scrollHeight-innerHeight);
+  if (!nativeProgress) scrollRange=Math.max(1,document.documentElement.scrollHeight-innerHeight);
   paintScroll();
 }
-new ResizeObserver(measurePage).observe(document.body);
+if (!nativeProgress) new ResizeObserver(measurePage).observe(document.body);
 window.addEventListener('resize',measurePage);
 window.addEventListener('scroll',paintScroll,{passive:true});
 
@@ -3117,56 +3119,7 @@ const defaultEducation = ${education};`;
     }
   }
 
-  // ===== GLOBAL TOUCH STICKY HOVER MITIGATION SYSTEM =====
-  // On touch devices, simulated mouse events (and the sticky :hover state) 
-  // are applied after touch events. To cleanly release these sticky states:
-  const touchInteractiveSelectors = 'a, button, .btn-hire, .social_icon li a, .footer .social-links a, .suggest-chip, .toggle-mic-btn, .scroll-up-btn, .theme-switch, .admin-float-btn, .project-link, .cert-card, .interest, .check-bg';
-  
-  // 1. Release simulated hover state immediately after tap/click completes
-  document.addEventListener('click', (e) => {
-    const interactiveTarget = e.target.closest(touchInteractiveSelectors);
-    if (interactiveTarget) {
-      // We blur after a tiny delay so the browser fully finishes processing 
-      // the click and simulated mouse states before we strip the focus/hover.
-      setTimeout(() => {
-        interactiveTarget.blur();
-      }, 100);
-    }
-  });
 
-  // 2. Release on touchend/touchcancel to cover any gestures or direct taps
-  document.addEventListener('touchend', (e) => {
-    const interactiveTarget = e.target.closest(touchInteractiveSelectors);
-    if (interactiveTarget) {
-      setTimeout(() => {
-        interactiveTarget.blur();
-      }, 350); // Larger delay to clear simulated mouse events that trigger ~300ms later
-    }
-  }, { passive: true });
-
-  document.addEventListener('touchcancel', (e) => {
-    const interactiveTarget = e.target.closest(touchInteractiveSelectors);
-    if (interactiveTarget) {
-      interactiveTarget.blur();
-    }
-  }, { passive: true });
-
-  // 3. Clear simulated states when returning to the tab (essential for target="_blank" links like Instagram)
-  window.addEventListener('focus', () => {
-    const activeEl = document.activeElement;
-    if (activeEl && activeEl.closest(touchInteractiveSelectors)) {
-      activeEl.blur();
-    }
-  });
-  
-  document.addEventListener('visibilitychange', () => {
-    if (document.visibilityState === 'visible') {
-      const activeEl = document.activeElement;
-      if (activeEl && activeEl.closest(touchInteractiveSelectors)) {
-        activeEl.blur();
-      }
-    }
-  });
 })();
 
 // ===== VISITOR ANALYTICS =====

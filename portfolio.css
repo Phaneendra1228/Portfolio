@@ -225,3 +225,19 @@ body nav.navbar{backdrop-filter:none;background:var(--nav-bg)}
  #portfolio-home .arriving:not(:focus-within){animation:soft-entry .48s cubic-bezier(.2,.7,.25,1) var(--delay,0ms) backwards}
  @keyframes soft-entry{from{opacity:.35;translate:0 12px}to{opacity:1;translate:0 0}}
 }
+
+/* Let the compositor track scroll progress where supported. */
+@supports (animation-timeline: scroll(root)) {
+  @keyframes page-progress { from { transform:scaleX(0) } to { transform:scaleX(1) } }
+  body #scroll-progress { animation: page-progress linear both; animation-timeline: scroll(root) }
+}
+@media (pointer:coarse), (max-width:820px) {
+  body .scroll-up-btn, #ai-assistant #ai-chat-bubble, #ai-assistant #ai-chat-window:not(.active),
+  body .admin-modal:not(.active), body .admin-modal:not(.active) .admin-modal-content {
+    -webkit-backdrop-filter:none;
+    backdrop-filter:none;
+  }
+  #awards article, #results article, #detail #certificatesGrid .cert-card:not([hidden]) { animation:none }
+  #portfolio-home img { transition-property:opacity }
+
+}
