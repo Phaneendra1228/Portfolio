@@ -949,3 +949,14 @@ body:not(.light-mode) .impact a:nth-child(3){--stat:#ba9bff}
     backdrop-filter: none;
   }
 }
+
+/* Institution artwork follows the education record when cards are reordered. */
+#educationGrid .box[data-campus="nrcm"]:after{background:url(nrcm.webp) 55% center/cover no-repeat}
+#educationGrid .box[data-campus="vignan"]:after{background:url(vignan.webp) center 59%/cover no-repeat}
+#educationGrid .box[data-campus="bhashyam"]:after{background:#fff url(bhashyam.webp) center/auto 88% no-repeat}
+@media(max-width:720px){
+  #educationGrid .box[data-campus]:not([data-campus=""]){padding:0 16px 22px}
+  #educationGrid .box[data-campus]:not([data-campus=""]):after{
+    position:static;width:calc(100% + 32px);height:clamp(126px,36vw,220px);margin:0 -16px 18px
+  }
+}

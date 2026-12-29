@@ -1141,8 +1141,10 @@ function loadEducation() {
   }
   
   grid.innerHTML = education.map(e => {
+    const campus = /narsimha reddy/i.test(e.institution) ? "nrcm" :
+      /vignan/i.test(e.institution) ? "vignan" : /bhashyam/i.test(e.institution) ? "bhashyam" : "";
     return `
-      <div class="box">
+      <div class="box" data-campus="${campus}">
         <i class="fas fa-graduation-cap"></i>
         <span>${plain(e.duration)}</span>
         <h3>${plain(e.degree)}</h3>
