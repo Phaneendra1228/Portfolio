@@ -32,7 +32,7 @@
   <link rel="stylesheet" href="style.css?v=81">
   <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
   <link rel="icon" href="p.svg" type="image/svg+xml">
-  <link rel="stylesheet" href="studio.css?v=23">
+  <link rel="stylesheet" href="studio.css?v=24">
   <link rel="stylesheet" href="admin.css?v=1">
   <link rel="stylesheet" href="assistant.css?v=1">
   <link rel="stylesheet" href="portfolio.css?v=11">
@@ -643,6 +643,15 @@
           <label>Details / Description</label>
           <textarea id="form-edu-desc" rows="4" placeholder="e.g. Currently Studying At Narsimha Reddy Engineering College." required></textarea>
         </div>
+        <div class="form-group">
+          <label for="edu-photo">Campus photo or school logo</label>
+          <img id="edu-preview" alt="Education card preview" hidden>
+          <input id="edu-photo" type="file" accept="image/jpeg,image/png,image/webp">
+          <label for="edu-fit">Image layout</label>
+          <select id="edu-fit"><option value="cover">Fill card • Campus photo</option><option value="contain">Show full image • Logo</option></select>
+          <button id="edu-reset" type="button" class="admin-btn-sm">Restore default image</button>
+          <output id="edu-status" aria-live="polite"></output>
+        </div>
         <button type="submit" class="admin-btn" id="btn-save-education">Save Education</button>
       </form>
     </div>
@@ -780,7 +789,7 @@
 <script src="vendor/lenis/lenis.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="supabase-config.js?v=1"></script>
-<script src="script.js?v=115"></script>
+<script src="script.js?v=116"></script>
 <script src="editor.js?v=7"></script>
 <script src="vendor/skills/icons.js"></script>
 <script src="portfolio.js?v=11"></script>

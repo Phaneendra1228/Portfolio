@@ -960,3 +960,16 @@ body:not(.light-mode) .impact a:nth-child(3){--stat:#ba9bff}
     position:static;width:calc(100% + 32px);height:clamp(126px,36vw,220px);margin:0 -16px 18px
   }
 }
+
+#educationGrid .box.has-photo:after{display:none}
+#educationGrid .box.has-photo{padding-top:0;justify-content:flex-start}
+#educationGrid .edu-photo{display:block;order:-1;width:calc(100% + 48px);max-width:none;height:142px;object-fit:cover;margin:0 -24px 20px}
+#edu-preview:not([hidden]){display:block;width:100%;aspect-ratio:2.56;object-fit:cover;border-radius:12px;margin-bottom:12px}
+#educationGrid .edu-photo.logo,#edu-preview.logo{object-fit:contain;background:white;padding:8px;box-sizing:border-box}
+#edu-status{display:block;font-size:13px;margin-top:8px}
+#education-form :is(#edu-fit,#edu-photo){margin-bottom:12px}
+@media(max-width:900px){#educationGrid .edu-photo{width:calc(100% + 32px);margin-inline:-16px}}
+@media(max-width:720px){
+  #educationGrid .box.has-photo{padding:0 16px 22px}
+  #educationGrid .edu-photo{height:clamp(126px,36vw,220px)}
+}

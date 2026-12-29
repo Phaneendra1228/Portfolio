@@ -1129,6 +1129,9 @@ async function syncEducationToGlobalDB(education) {
 }
 
 // Load Education details dynamically
+function campusName(name){
+  return /narsimha reddy/i.test(name) ? 'nrcm' : /vignan/i.test(name) ? 'vignan' : /bhashyam/i.test(name) ? 'bhashyam' : '';
+}
 function loadEducation() {
   const grid = document.getElementById('educationGrid');
   if (!grid) return;
@@ -1141,10 +1144,11 @@ function loadEducation() {
   }
   
   grid.innerHTML = education.map(e => {
-    const campus = /narsimha reddy/i.test(e.institution) ? "nrcm" :
-      /vignan/i.test(e.institution) ? "vignan" : /bhashyam/i.test(e.institution) ? "bhashyam" : "";
+    const campus = campusName(e.institution);
+    const photo = safeAsset(e.campusImage);
     return `
-      <div class="box" data-campus="${campus}">
+      <div class="box${photo?' has-photo':''}" data-campus="${campus}">
+        ${photo ? '<img loading="lazy" decoding="async" class="edu-photo'+(e.campusFit==='contain'?' logo':'')+'" alt="" src="'+plain(photo)+'">' : ''}
         <i class="fas fa-graduation-cap"></i>
         <span>${plain(e.duration)}</span>
         <h3>${plain(e.degree)}</h3>
@@ -2036,42 +2040,127 @@ document.addEventListener('DOMContentLoaded', () => {
     });
   }
 
-  // Save Education Form
-  if (educationForm) {
-    educationForm.addEventListener('submit', async (e) => {
-      e.preventDefault();
-      
-      const btn = educationForm.querySelector('button');
-      const originalText = btn.innerHTML;
-      btn.innerHTML = '<i class="fas fa-spinner fa-spin"></i> Saving...';
-      btn.disabled = true;
-
-      const idx = document.getElementById('education-edit-index').value;
-      const education = JSON.parse(localStorage.getItem('custom_education')) || [];
-      
-      const newEdu = {
-        degree: document.getElementById('form-edu-degree').value,
-        institution: document.getElementById('form-edu-institution').value,
-        duration: document.getElementById('form-edu-duration').value,
-        description: document.getElementById('form-edu-desc').value
-      };
-      
-      if (idx !== "") {
-        education[parseInt(idx)] = newEdu;
-      } else {
-        education.push(newEdu);
+  const photoInput=document.getElementById('edu-photo');
+  const preview=document.getElementById('edu-preview');
+  const fit=document.getElementById('edu-fit');
+  const status=document.getElementById('edu-status');
+  const saveEdu=document.getElementById('btn-save-education');
+  const resetPhoto=document.getElementById('edu-reset');
+  let draft;
+  function showPhoto(url){
+    preview.hidden=!url;
+    if(url)preview.src=url;
+    else preview.removeAttribute('src');
+    preview.classList.toggle('logo',fit.value==='contain');
+  }
+  // Postgres JSONB can return object keys in a different order after a write.
+  function educationVersion(value){
+    return JSON.stringify(value,(_,v)=>v && typeof v==='object' && !Array.isArray(v)
+      ? Object.fromEntries(Object.entries(v).sort(([a],[b])=>a.localeCompare(b))) : v);
+  }
+  function prepareEducation(){
+    if(draft?.url)URL.revokeObjectURL(draft.url);
+    const snapshot=localStorage.getItem('custom_education');
+    const idx=document.getElementById('education-edit-index').value;
+    const record=JSON.parse(snapshot || '[]')[idx] || {};
+    const campus=campusName(record.institution);
+    draft={snapshot,idx,record,original:campus ? campus+'.webp' : ''};
+    photoInput.value='';
+    fit.value=record.campusFit || (campus==='bhashyam'?'contain':'cover');
+    showPhoto(safeAsset(record.campusImage)||draft.original);
+    status.textContent='Optional • JPG, PNG or WebP up to 10 MB. Optimized automatically.';
+  }
+  fit.onchange=()=>preview.classList.toggle('logo',fit.value==='contain');
+  resetPhoto.onclick=()=>{
+    prepareEducation();
+    draft.reset=true;
+    fit.value=draft.original==='bhashyam.webp'?'contain':'cover';
+    showPhoto(draft.original);
+    status.textContent='Save to restore the default image.';
+  };
+  photoInput.onchange=async()=>{
+    const file=photoInput.files[0];
+    if(!file)return;
+    const current=draft;
+    saveEdu.disabled=true;
+    status.textContent='Optimizing image…';
+    let bitmap;
+    try{
+      if(!['image/jpeg','image/png','image/webp'].includes(file.type)||file.size>10485760)
+        throw Error('Choose a JPG, PNG or WebP up to 10 MB.');
+      bitmap=await createImageBitmap(file);
+      const scale=Math.min(1,960/Math.max(bitmap.width,bitmap.height));
+      const canvas=document.createElement('canvas');
+      canvas.width=Math.max(1,Math.round(bitmap.width*scale));
+      canvas.height=Math.max(1,Math.round(bitmap.height*scale));
+      const ctx=canvas.getContext('2d');
+      ctx.imageSmoothingQuality='high';
+      ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
+      const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/webp',.84));
+      if(!blob)throw Error('Unable to optimize image.');
+      if(current!==draft||photoInput.files[0]!==file)return;
+      if(current.url)URL.revokeObjectURL(current.url);
+      current.file=new File([blob],blob.type==='image/webp'?'campus.webp':'campus.png',{type:blob.type});
+      current.url=URL.createObjectURL(blob);
+      current.reset=false;
+      fit.value=bitmap.width/bitmap.height<1.15?'contain':'cover';
+      showPhoto(current.url);
+      status.textContent='Optimized • '+Math.ceil(blob.size/1024)+' KB. Save to publish.';
+    }catch(error){
+      if(current===draft && photoInput.files[0]===file){
+        prepareEducation();
+        status.textContent=error.message;
       }
-      
-      localStorage.setItem('custom_education', JSON.stringify(education));
-      eduFormModal.classList.remove('active');
+    }finally{
+      bitmap?.close();
+      if(current!==draft || photoInput.files[0]===file)saveEdu.disabled=false;
+    }
+  };
+
+  educationForm.addEventListener('submit',async event=>{
+    event.preventDefault();
+    if(!ownerActive||saveEdu.disabled)return;
+    const current=draft;
+    const {idx,snapshot,record,file,reset}=current;
+    const education=JSON.parse(snapshot || '[]');
+    const entry={...record};
+    for(const [key,id] of Object.entries({degree:'degree',institution:'institution',duration:'duration',description:'desc'}))
+      entry[key]=document.getElementById('form-edu-'+id).value;
+    if(reset){delete entry.campusImage;delete entry.campusFit}
+    if(file||entry.campusImage)entry.campusFit=fit.value;
+    if(idx==='')education.push(entry);
+    else education[idx]=entry;
+    const controls=[...educationForm.elements];
+    controls.forEach(el=>el.disabled=true);
+    status.textContent='Saving education…';
+    const conflict='Education changed. Refresh and reopen the entry before saving.';
+    try{
+      const table=()=>getSupabaseClient().from(window.SUPABASE_CONFIG.table || 'portfolio_store');
+      const {data,error}=await table().select('value,updated_at').eq('key','education_data').maybeSingle();
+      if(error)throw Error('Could not verify saved education. Try again.');
+      if(data && educationVersion(data.value)!==educationVersion(JSON.parse(snapshot)))throw Error(conflict);
+      if(file)entry.campusImage=(await uploadFileToSupabase('education',file)).url;
+      if(!ownerActive||current!==draft||!eduFormModal.classList.contains('active')||
+          localStorage.getItem('custom_education')!==snapshot)throw Error(conflict);
+      const row={value:education,updated_at:new Date().toISOString()};
+      const write=data ? table().update(row).eq('key','education_data').eq('updated_at',data.updated_at)
+                       : table().insert({...row,key:'education_data'});
+      const result=await write.select('key').single();
+      if(result.error||!result.data)throw Error('Save could not be confirmed. Refresh before retrying.');
+      localStorage.setItem('custom_education',JSON.stringify(education));
+      localStorage.removeItem('education_data_pending');
+      if(current===draft){
+        eduFormModal.classList.remove('active');
+        if(current.url)URL.revokeObjectURL(current.url);
+      }
       renderDashboardLists();
       loadEducation();
-      
-      await syncEducationToGlobalDB(education);
-      btn.innerHTML = originalText;
-      btn.disabled = false;
-    });
-  }
+    }catch(error){
+      if(current===draft)status.textContent=error.message;
+    }finally{
+      controls.forEach(el=>el.disabled=false);
+    }
+  });
 
   // Resume Upload Handling
   let selectedResumeBase64 = null;
@@ -2280,6 +2369,7 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('form-edu-institution').value = "";
       document.getElementById('form-edu-duration').value = "";
       document.getElementById('form-edu-desc').value = "";
+      prepareEducation();
       eduFormModal.classList.add('active');
     });
   }
@@ -2366,6 +2456,7 @@ document.addEventListener('DOMContentLoaded', () => {
       document.getElementById('form-edu-institution').value = e.institution;
       document.getElementById('form-edu-duration').value = e.duration;
       document.getElementById('form-edu-desc').value = e.description;
+      prepareEducation();
       eduFormModal.classList.add('active');
     }
   };
